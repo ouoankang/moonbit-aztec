@@ -1,0 +1,96 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "ouoankang/moonbit-aztec/src/aztec"
+
+// Values
+pub fn decode(Matrix) -> DecodeResult raise AztecError
+
+pub let default_ecc_percent : Int32
+
+pub fn encode(Bytes) -> AztecCode raise AztecError
+
+pub fn encode_text(String) -> AztecCode raise AztecError
+
+pub fn encode_with(Bytes, EncodeOptions) -> AztecCode raise AztecError
+
+pub fn error_message(AztecError) -> String
+
+pub fn rs_decode(Array[Int32], Int32, Field) -> (Array[Int32], Int32) raise AztecError
+
+pub fn rs_encode(Array[Int32], Int32, Field) -> Array[Int32] raise AztecError
+
+// Errors
+pub suberror AztecError {
+  InvalidParameter(String, String)
+  DataTooLarge(Int32)
+  InvalidSymbolFormat(String)
+  UncorrectableError
+}
+
+// Types and methods
+pub struct AztecCode {
+  compact_mode : Bool
+  layer_count : Int32
+  word_count : Int32
+  mat : Matrix
+}
+pub fn AztecCode::code_words(Self) -> Int32
+pub fn AztecCode::compact(Self) -> Bool
+pub fn AztecCode::layers(Self) -> Int32
+pub fn AztecCode::matrix(Self) -> Matrix
+pub fn AztecCode::size(Self) -> Int32
+
+pub struct DecodeResult {
+  compact_mode : Bool
+  layer_count : Int32
+  word_count : Int32
+  corrected : Int32
+  rotation : Int32
+  eci_values : Array[Int32]
+  raw_bytes : Bytes
+  decoded_text : String
+}
+pub fn DecodeResult::bytes(Self) -> Bytes
+pub fn DecodeResult::code_words(Self) -> Int32
+pub fn DecodeResult::compact(Self) -> Bool
+pub fn DecodeResult::corrected_errors(Self) -> Int32
+pub fn DecodeResult::eci_summary(Self) -> String
+pub fn DecodeResult::eci_values(Self) -> Array[Int32]
+pub fn DecodeResult::layers(Self) -> Int32
+pub fn DecodeResult::rotations(Self) -> Int32
+pub fn DecodeResult::text(Self) -> String
+
+pub struct EncodeOptions {
+  min_ecc_percent : Int32
+  layers : Int32
+  eci : Int32?
+  fnc1 : Bool
+}
+pub fn EncodeOptions::eci(Self, Int32) -> Self
+pub fn EncodeOptions::gs1(Self) -> Self
+pub fn EncodeOptions::layers(Self, Int32) -> Self
+pub fn EncodeOptions::min_ecc_percent(Self, Int32) -> Self
+pub fn EncodeOptions::new() -> Self
+
+pub struct Field {
+  word_size : Int32
+  size : Int32
+  poly : Int32
+  exp : Array[Int32]
+  log : Array[Int32]
+}
+
+pub struct Matrix {
+  size : Int32
+  bits : Array[Bool]
+}
+pub fn Matrix::equals(Self, Self) -> Bool
+pub fn Matrix::from_ascii(String) -> Self raise AztecError
+pub fn Matrix::get(Self, Int32, Int32) -> Bool raise AztecError
+pub fn Matrix::same(Self, Self) -> Bool
+pub fn Matrix::size(Self) -> Int32
+pub fn Matrix::to_ascii(Self, Int32) -> String
+pub fn Matrix::to_svg(Self, Int32, Int32) -> String
+
+// Type aliases
+
+// Traits
