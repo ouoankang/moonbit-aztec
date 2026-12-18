@@ -4,6 +4,24 @@
 // from scripts/verify_zxing.py for the differential runs.
 
 ///|
+// Non-zero exit for CLI errors; a no-op if the host has no `process`.
+extern "js" fn try_exit(code : Int32) -> Bool =
+  #| function(code) {
+  #|   if (typeof process !== "undefined" && typeof process.exit === "function") {
+  #|     process.exit(code);
+  #|     return true;
+  #|   }
+  #|   return false;
+  #| }
+
+///|
+/// Prints an error line and, when running under Node, exits with status 1.
+fn fail(message : String) -> Unit {
+  println(message)
+  let _ = try_exit(1)
+}
+
+///|
 fn usage() -> Unit {
   let text =
     #|moonbit-aztec — Aztec Code (ISO/IEC 24778) encoder / decoder in pure MoonBit
@@ -161,6 +179,7 @@ priv struct CliOptions {
   mut border : Int32
   mut scale : Int32
   mut format : String
+  mut format_set : Bool
 }
 
 ///|
@@ -173,6 +192,7 @@ fn default_cli_options() -> CliOptions {
     border: 0,
     scale: 4,
     format: "text",
+    format_set: false,
   }
 }
 
@@ -183,23 +203,21 @@ fn run_encode(
   info_only : Bool,
 ) -> Unit {
   if opts.format != "text" && opts.format != "svg" && opts.format != "json" {
-    println(
-      "error: unknown --format \{opts.format} (expected text, svg or json)",
-    )
+    fail("error: unknown --format \{opts.format} (expected text, svg or json)")
     return
   }
   if opts.border < 0 {
-    println("error: --border expects a non-negative integer")
+    fail("error: --border expects a non-negative integer")
     return
   }
   if opts.format == "svg" && opts.scale <= 0 {
-    println("error: --scale expects a positive integer")
+    fail("error: --scale expects a positive integer")
     return
   }
   let payload = match parse_payload(payload_spec) {
     Some(p) => p
     None => {
-      println("error: bad payload specification")
+      fail("error: bad payload specification")
       return
     }
   }
@@ -218,7 +236,7 @@ fn run_encode(
   }
   let code = try @aztec.encode_with(payload.bytes, enc_opts) catch {
     e => {
-      println("error: \{@aztec.error_message(e)}")
+      fail("error: \{@aztec.error_message(e)}")
       return
     }
   } noraise {
@@ -244,19 +262,19 @@ fn run_encode(
 ///|
 fn run_decode(ascii_spec : String, format : String) -> Unit {
   if format != "kv" && format != "text" {
-    println("error: unknown --format \{format} (expected kv or text)")
+    fail("error: unknown --format \{format} (expected kv or text)")
     return
   }
   let matrix = match ascii_to_matrix(ascii_spec) {
     Some(m) => m
     None => {
-      println("ok=0 error=invalid matrix text")
+      fail("ok=0 error=invalid matrix text")
       return
     }
   }
   let decoded = try @aztec.decode(matrix) catch {
     e => {
-      println("ok=0 error=\{@aztec.error_message(e)}")
+      fail("ok=0 error=\{@aztec.error_message(e)}")
       return
     }
   } noraise {
@@ -295,7 +313,7 @@ fn main {
       match parse_int(argv[i + 1]) {
         Some(v) => opts.ecc = v
         None => {
-          println("error: --ecc expects an integer")
+          fail("error: --ecc expects an integer")
           return
         }
       }
@@ -304,7 +322,7 @@ fn main {
       match parse_int(argv[i + 1]) {
         Some(v) => opts.layers = v
         None => {
-          println("error: --layers expects an integer")
+          fail("error: --layers expects an integer")
           return
         }
       }
@@ -313,7 +331,7 @@ fn main {
       match parse_int(argv[i + 1]) {
         Some(v) => opts.eci = Some(v)
         None => {
-          println("error: --eci expects an integer")
+          fail("error: --eci expects an integer")
           return
         }
       }
@@ -322,7 +340,7 @@ fn main {
       match parse_int(argv[i + 1]) {
         Some(v) => opts.border = v
         None => {
-          println("error: --border expects an integer")
+          fail("error: --border expects an integer")
           return
         }
       }
@@ -331,13 +349,14 @@ fn main {
       match parse_int(argv[i + 1]) {
         Some(v) => opts.scale = v
         None => {
-          println("error: --scale expects an integer")
+          fail("error: --scale expects an integer")
           return
         }
       }
       i = i + 2
     } else if a == "--format" && i + 1 < argv.length() {
       opts.format = argv[i + 1]
+      opts.format_set = true
       i = i + 2
     } else if a == "--gs1" {
       opts.gs1 = true
@@ -349,25 +368,29 @@ fn main {
       payload = a
       i = i + 1
     } else {
-      println("error: unexpected argument \{a}")
+      fail("error: unexpected argument \{a}")
       return
     }
   }
   if cmd == "decode" {
+    // `decode` reports key=value by default; `encode`/`info` default to text.
+    if !opts.format_set {
+      opts.format = "kv"
+    }
     if ascii_spec == "" {
-      println("error: decode needs --ascii")
+      fail("error: decode needs --ascii")
       return
     }
     run_decode(ascii_spec, opts.format)
   } else if cmd == "encode" {
     if payload == "" {
-      println("error: encode needs a payload")
+      fail("error: encode needs a payload")
       return
     }
     run_encode(payload, opts, false)
   } else {
     if payload == "" {
-      println("error: info needs a payload")
+      fail("error: info needs a payload")
       return
     }
     run_encode(payload, opts, true)

@@ -13,10 +13,8 @@
 // block is (x - a^1)(x - a^2)...(x - a^t). Addition is XOR in every one of them.
 
 ///|
-pub struct Field {
-  word_size : Int32
+priv struct Field {
   size : Int32
-  poly : Int32
   exp : Array[Int32]
   log : Array[Int32]
 }
@@ -59,7 +57,7 @@ fn field_new(word_size : Int32) -> Field raise AztecError {
   for i = order; i < 2 * size; i = i + 1 {
     exp[i] = exp[i - order]
   }
-  { word_size, size, poly, exp, log, }
+  { size, exp, log, }
 }
 
 ///|

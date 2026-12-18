@@ -59,7 +59,7 @@ fn generator_desc(field : Field, ec_count : Int32) -> Array[Int32] {
 ///
 /// Throws if `ec_count` is not in `1..(size-1)`, because a zero or oversized
 /// check block cannot describe a Reed-Solomon code.
-pub fn rs_encode(
+fn rs_encode(
   data : Array[Int32],
   ec_count : Int32,
   field : Field,
@@ -118,7 +118,7 @@ fn syndromes(
 /// budget, the roots do not all lie in the field, or the corrected block
 /// still fails the syndrome check. Silent miscorrection is the thing this
 /// function is built to avoid making easy.
-pub fn rs_decode(
+fn rs_decode(
   received : Array[Int32],
   ec_count : Int32,
   field : Field,

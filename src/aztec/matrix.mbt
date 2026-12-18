@@ -7,8 +7,8 @@
 ///|
 /// A square grid of dark/light modules. `bits` is row-major and true means dark.
 pub struct Matrix {
-  size : Int32
-  bits : Array[Bool]
+  priv size : Int32
+  priv bits : Array[Bool]
 }
 
 ///|
@@ -70,9 +70,11 @@ pub fn Matrix::same(self : Matrix, other : Matrix) -> Bool {
 
 ///|
 /// Renders the matrix as `#` (dark) and `.` (light) rows, optionally surrounded
-/// by a quiet zone of `border` modules. The result has no trailing newline.
+/// by a quiet zone of `border` modules (a negative border is treated as 0).
+/// The result has no trailing newline.
 pub fn Matrix::to_ascii(self : Matrix, border : Int32) -> String {
   let buf = StringBuilder()
+  let border = if border < 0 { 0 } else { border }
   let total = self.size + 2 * border
   for ry = 0; ry < total; ry = ry + 1 {
     for rx = 0; rx < total; rx = rx + 1 {

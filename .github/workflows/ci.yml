@@ -49,9 +49,22 @@ jobs:
           test "$got" = "HELLO-123"
           info=$(node "$JS" info text:"Hello World! 123 #?")
           test "$info" = "compact=true layers=2 words=20 size=19 ecc=33"
-          # Option validation rejects bad input instead of silently encoding.
-          bad=$(node "$JS" encode text:HI --eci -1)
+          json=$(node "$JS" encode text:"Hello World! 123 #?" --format json)
+          test "$json" = '{"compact":true,"layers":2,"words":20,"size":19,"ecc":33}'
+          svg=$(node "$JS" encode text:HELLO-123 --format svg --scale 4 --border 2)
+          echo "$svg" | head -n 1 | grep -qxF '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 19 19" width="76" height="76" shape-rendering="crispEdges">'
+          echo "$svg" | head -n 2 | tail -n 1 | grep -qxF '<rect width="19" height="19" fill="#ffffff"/>'
+          # decode defaults to key=value output.
+          kv=$(node "$JS" decode --ascii "$spec")
+          echo "$kv" | head -n 1 | grep -qxF 'ok=1 compact=true layers=1 words=9 corrected=0 rotated=0 eci=default bytes_hex=48454c4c4f2d313233'
+          echo "$kv" | tail -n 1 | grep -qxF 'text=HELLO-123'
+          # Bad options fail with a clear message and a non-zero exit status.
+          bad=$(node "$JS" encode text:HI --eci -1 || true)
           echo "$bad" | grep -q '^error: invalid eci'
+          if node "$JS" encode text:HI --eci -1 >/dev/null 2>&1; then
+            echo "expected non-zero exit status for invalid --eci" >&2
+            exit 1
+          fi
 
       - name: Second-implementation Reed-Solomon reference
         run: python3 scripts/rs_reference.py --check

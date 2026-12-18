@@ -16,14 +16,14 @@
 ///|
 /// A decoded Aztec symbol.
 pub struct DecodeResult {
-  compact_mode : Bool
-  layer_count : Int32
-  word_count : Int32
-  corrected : Int32
-  rotation : Int32
-  eci_values : Array[Int32]
-  raw_bytes : Bytes
-  decoded_text : String
+  priv compact_mode : Bool
+  priv layer_count : Int32
+  priv word_count : Int32
+  priv corrected : Int32
+  priv rotation : Int32
+  priv eci_values : Array[Int32]
+  priv raw_bytes : Bytes
+  priv decoded_text : String
 }
 
 ///|
@@ -80,8 +80,8 @@ pub fn DecodeResult::eci_summary(self : DecodeResult) -> String {
 }
 
 ///|
-/// Raw payload bytes as decoded from the high-level stream (UTF-8 bytes if the
-/// encoder used ECI 26, Latin-1 bytes by default).
+/// Raw payload bytes as carried by the symbol, before any text interpretation
+/// (for ECI 26 text this is the UTF-8 byte sequence; see `text` for decoding).
 pub fn DecodeResult::bytes(self : DecodeResult) -> Bytes {
   self.raw_bytes
 }

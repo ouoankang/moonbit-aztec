@@ -7,7 +7,7 @@ MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778）二维条码编解码库*
 - **不做什么**：不做图像定位 / 二值化 / 透视矫正，不实现 Aztec Rune，不做 FNC2–FNC6 与结构化追加（structured append）。详见下文「边界」。
 
 > 状态：0.1.0（2026 十二月黑客松「新生态项目建设」申报项目）。
-> 21 项单元测试全部通过。与 zxing-cpp 3.2.2 的 28 条语料双向对拍：**我方编码 → zxing-cpp 读回 28/28，zxing-cpp 编码 → 我方解码 28/28**；其中 7 条矩阵与 zxing-cpp 逐模块一致，15 条符号尺寸一致，其余为等价但不同（多为更短）的模式选择。口径与复现命令见 [docs/CONFORMANCE.md](docs/CONFORMANCE.md)。
+> 22 项单元测试全部通过。与 zxing-cpp 3.2.2 的 28 条语料双向对拍：**我方编码 → zxing-cpp 读回 28/28，zxing-cpp 编码 → 我方解码 28/28**；其中 7 条矩阵与 zxing-cpp 逐模块一致，15 条符号尺寸一致，其余为等价但不同（多为更短）的模式选择。口径与复现命令见 [docs/CONFORMANCE.md](docs/CONFORMANCE.md)。
 
 ## 快速开始
 
@@ -72,7 +72,7 @@ ok=1 compact=true layers=2 words=20 corrected=0 rotated=0 eci=default bytes_hex=
 text=Hello World! 123 #?
 ```
 
-CLI 支持 `encode` / `decode` / `info`，载荷 `text:<字符串>`、`hex:<十六进制>` 或裸字符串；选项 `--ecc`、`--layers`、`--eci`、`--gs1`、`--border`、`--scale`、`--format text|svg|json`。完整帮助：`moon run --target js cmd/main -- help`。
+CLI 支持 `encode` / `decode` / `info`，载荷 `text:<字符串>`、`hex:<十六进制>` 或裸字符串；选项 `--ecc`、`--layers`、`--eci`、`--gs1`、`--border`、`--scale`。`--format` 对 `encode` 取 `text|svg|json`（默认 `text`），对 `decode` 取 `kv|text`（默认 `kv`）；非法选项与解码失败都会打印 `error:` / `ok=0` 并以退出码 1 结束。完整帮助：`moon run --target js cmd/main -- help`。
 
 ## 支持矩阵
 
@@ -107,8 +107,8 @@ CLI 支持 `encode` / `decode` / `info`，载荷 `text:<字符串>`、`hex:<十�
 ```text
 $ moon check --deny-warn          # 0 errors / 0 warnings
 $ moon check --target all         # wasm, wasm-gc, js, native 四目标类型检查通过
-$ moon test --target wasm         # Total tests: 21, passed: 21, failed: 0
-$ moon test --target js           # 同样 21/21（CI 两个目标都跑）
+$ moon test --target wasm         # Total tests: 22, passed: 22, failed: 0
+$ moon test --target js           # 同样 22/22（CI 两个目标都跑）
 $ python scripts/rs_reference.py --check   # 第二实现（Python）的 RS 校验向量与测试钉住值一致
 $ python scripts/verify_zxing.py  # 与 zxing-cpp 的双向对拍（需 zxing-cpp、numpy）
 ```
@@ -118,6 +118,7 @@ $ python scripts/verify_zxing.py  # 与 zxing-cpp 的双向对拍（需 zxing-cp
 1. **RS（白盒）**：五套字段的校验字节对照仓库内另一语言的参考实现 `scripts/rs_reference.py`（同作者编写的第二实现，用于防止实现与自己的测试互相拟合；它不是第三方独立实现，外部独立证据来自下文的 zxing-cpp 双向对拍与黄金矩阵逐模块一致。CI 用 `--check` 核对测试里钉住的数值与该脚本输出一致）；在 `floor(ec/2)` 以内逐级注入 0…t 个符号错误并精确还原；超出半径的破坏被拒绝。
 2. **编码**：两条 15×15 / 19×19 黄金矩阵（与 zxing-cpp 逐模块一致）；full 9 层（53×53，10 位码字）与 full 23 层（113×113，12 位码字）指纹；14 组自动选层断言；强制 compact -1…-4、full 1 与 23；空载荷/超限/非法层数/非法 ECC/非法 ECI（含负值）的拒绝；全模式文本与特殊字符对（`\r\n`、`. `、`, `、`: `、控制字符、DEL）；0x00–0xFF 二进制往返；ECI 26 / ECI 3；GS1（FNC1 → 0x1D）；ECC 0%–70% 往返。
 3. **解码（黑盒）**：黄金矩阵元数据与文本；四个旋转逐一可解且 `rotations()` 正确；翻转载荷模块后 `corrected_errors()` 计数正确（两角 1 次、四角 3 次）；全暗矩阵、偶数尺寸、破坏模式消息环的矩阵被拒绝；`Matrix` 的 ASCII 解析/边界/越界错误。
+4. **渲染**：`to_svg` 的属性引号、静区偏移与几何（2×2 精确字符串断言 + 15×15 实际符号头部属性），`to_ascii` 的静区行数与前后缀。
 
 `scripts/verify_zxing.py` 的结果（zxing-cpp 3.2.2）：
 

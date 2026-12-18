@@ -6,19 +6,24 @@
 ///|
 /// Renders the matrix as an SVG document: white background, black unit
 /// squares merged into one path, `scale` user units per module and a quiet
-/// zone of `quiet_zone` modules on every side.
+/// zone of `quiet_zone` modules on every side (negative quiet zone is treated
+/// as 0, scale below 1 as 1).
 pub fn Matrix::to_svg(
   self : Matrix,
   scale : Int32,
   quiet_zone : Int32,
 ) -> String {
+  let quiet_zone = if quiet_zone < 0 { 0 } else { quiet_zone }
+  let scale = if scale < 1 { 1 } else { scale }
   let total = self.size + 2 * quiet_zone
   let px = total * scale
   let buf = StringBuilder()
   buf.write_string(
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 \{total} \{total}\" width=\{px} height=\{px}\" shape-rendering=\"crispEdges\">\n",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 \{total} \{total}\" width=\"\{px}\" height=\"\{px}\" shape-rendering=\"crispEdges\">\n",
   )
-  buf.write_string("<rect width=\{total} height=\{total} fill=\"#ffffff\"/>\n")
+  buf.write_string(
+    "<rect width=\"\{total}\" height=\"\{total}\" fill=\"#ffffff\"/>\n",
+  )
   buf.write_string("<path fill=\"#000000\" d=\"")
   for y = 0; y < self.size; y = y + 1 {
     let mut x = 0

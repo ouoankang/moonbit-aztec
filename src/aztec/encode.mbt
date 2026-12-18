@@ -45,10 +45,10 @@ fn total_bits_in_layer(layers : Int32, compact : Bool) -> Int32 {
 /// symbol that fits, negative values request a compact symbol of `-layers`
 /// layers, positive values request a full symbol of `layers` layers.
 pub struct EncodeOptions {
-  min_ecc_percent : Int32
-  layers : Int32
-  eci : Int32?
-  fnc1 : Bool
+  priv min_ecc_percent : Int32
+  priv layers : Int32
+  priv eci : Int32?
+  priv fnc1 : Bool
 }
 
 ///|
@@ -95,10 +95,10 @@ pub fn EncodeOptions::gs1(self : EncodeOptions) -> EncodeOptions {
 ///|
 /// A finished Aztec symbol.
 pub struct AztecCode {
-  compact_mode : Bool
-  layer_count : Int32
-  word_count : Int32
-  mat : Matrix
+  priv compact_mode : Bool
+  priv layer_count : Int32
+  priv word_count : Int32
+  priv mat : Matrix
 }
 
 ///|

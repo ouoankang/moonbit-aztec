@@ -350,3 +350,23 @@ test "encode/ascii rendering honours the quiet zone" {
   assert_true(rows[2].has_suffix(".."))
   assert_eq(plain.split("\n").collect().length(), 15)
 }
+
+///|
+test "render/to_svg quotes attributes and places modules at the quiet-zone offset" {
+  // 2x2 diagonal matrix, quiet zone 1, scale 2: total 4 modules -> 8 px.
+  let tiny = try! @aztec.Matrix::from_ascii("1.\n.1\n")
+  let expected = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 4\" width=\"8\" height=\"8\" shape-rendering=\"crispEdges\">\n<rect width=\"4\" height=\"4\" fill=\"#ffffff\"/>\n<path fill=\"#000000\" d=\"M1 1h1v1h-1zM2 2h1v1h-1z\"/>\n</svg>"
+  assert_eq(tiny.to_svg(2, 1), expected)
+  // A real symbol: 15 modules + 2*2 quiet zone = 19, scale 4 -> 76 px.
+  let code = try! @aztec.encode_text("HELLO-123")
+  let svg = code.matrix().to_svg(4, 2)
+  assert_true(
+    svg.has_prefix(
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 19 19\" width=\"76\" height=\"76\" shape-rendering=\"crispEdges\">\n",
+    ),
+  )
+  assert_true(
+    svg.contains("<rect width=\"19\" height=\"19\" fill=\"#ffffff\"/>"),
+  )
+  assert_true(svg.has_suffix("\"/>\n</svg>"))
+}
