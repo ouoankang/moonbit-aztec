@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
-"""Independent reference for Aztec Reed-Solomon parity vectors.
+"""Second implementation of Aztec Reed-Solomon parity vectors, in Python.
 
-This is deliberately a second, unrelated implementation (about 40 lines) used
-to cross-check the MoonBit encoder's generator polynomial and synthetic
-division. The numbers it prints are the ones hard-coded in
-src/aztec/rs_wbtest.mbt. Decoding is not implemented here; the MoonBit tests
-cover correction by injecting deterministic errors up to floor(ec/2).
+This is a deliberately separate ~45-line code path written in another language
+for the same repository. It guards against an implementation agreeing with
+itself (e.g. a wrong generator polynomial in both encoder and unit tests), but
+it is first-party code, not a third-party oracle: external evidence comes from
+the zxing-cpp differential run in scripts/verify_zxing.py.
+
+With --check it also verifies that every vector it prints is pinned verbatim in
+src/aztec/rs_wbtest.mbt, so CI catches drift between the two.
+
+Decoding is not implemented here; the MoonBit tests cover correction by
+injecting deterministic errors up to floor(ec/2).
 
 Usage:
-    python scripts/rs_reference.py
+    python scripts/rs_reference.py [--check]
 """
+
+import os
+import sys
 
 POLY = {4: 0x13, 6: 0x43, 8: 0x12D, 10: 0x409, 12: 0x1069}
 
@@ -63,8 +72,21 @@ def rs_encode(field, data, ec):
 def main():
     cases = [(4, [1, 2, 3], 5), (6, [1, 2, 3], 5), (8, [1, 2, 3], 5), (10, [1, 2, 3], 5),
              (12, [1, 2, 3], 5), (8, [31, 0, 255, 17, 200], 10)]
+    vectors = []
     for w, data, ec in cases:
-        print("w=%d ec=%d -> %s" % (w, ec, rs_encode(Field(w), data, ec)))
+        vec = rs_encode(Field(w), data, ec)
+        print("w=%d ec=%d -> %s" % (w, ec, vec))
+        vectors.append(str(vec))
+    if "--check" in sys.argv[1:]:
+        here = os.path.dirname(os.path.abspath(__file__))
+        test_path = os.path.join(here, "..", "src", "aztec", "rs_wbtest.mbt")
+        with open(test_path, encoding="utf-8") as fh:
+            test_src = fh.read()
+        missing = [v for v in vectors if v not in test_src]
+        if missing:
+            print("MISMATCH: vectors not pinned in rs_wbtest.mbt: %s" % missing)
+            sys.exit(1)
+        print("check: all %d vectors are pinned in src/aztec/rs_wbtest.mbt" % len(vectors))
 
 
 if __name__ == "__main__":

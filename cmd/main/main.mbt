@@ -1,7 +1,7 @@
 // moonbit-aztec — command line front end.
 //
-// Argument-in / stdout-out, like the other kits in this workspace: easy to
-// drive from a shell, from CI, or from scripts/verify_zxing.py.
+// Argument-in / stdout-out: driven from a shell, from CI smoke tests, and
+// from scripts/verify_zxing.py for the differential runs.
 
 ///|
 fn usage() -> Unit {
@@ -182,6 +182,20 @@ fn run_encode(
   opts : CliOptions,
   info_only : Bool,
 ) -> Unit {
+  if opts.format != "text" && opts.format != "svg" && opts.format != "json" {
+    println(
+      "error: unknown --format \{opts.format} (expected text, svg or json)",
+    )
+    return
+  }
+  if opts.border < 0 {
+    println("error: --border expects a non-negative integer")
+    return
+  }
+  if opts.format == "svg" && opts.scale <= 0 {
+    println("error: --scale expects a positive integer")
+    return
+  }
   let payload = match parse_payload(payload_spec) {
     Some(p) => p
     None => {
@@ -229,6 +243,10 @@ fn run_encode(
 
 ///|
 fn run_decode(ascii_spec : String, format : String) -> Unit {
+  if format != "kv" && format != "text" {
+    println("error: unknown --format \{format} (expected kv or text)")
+    return
+  }
   let matrix = match ascii_to_matrix(ascii_spec) {
     Some(m) => m
     None => {

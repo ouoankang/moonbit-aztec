@@ -29,8 +29,13 @@ jobs:
         # toolchain.
         run: moon check --target all
 
+      - name: "Build every target"
+        run: moon build --target all
+
       - name: Unit tests
-        run: moon test --target wasm
+        run: |
+          moon test --target wasm
+          moon test --target js
 
       - name: CLI smoke test
         run: |
@@ -44,11 +49,14 @@ jobs:
           test "$got" = "HELLO-123"
           info=$(node "$JS" info text:"Hello World! 123 #?")
           test "$info" = "compact=true layers=2 words=20 size=19 ecc=33"
+          # Option validation rejects bad input instead of silently encoding.
+          bad=$(node "$JS" encode text:HI --eci -1)
+          echo "$bad" | grep -q '^error: invalid eci'
 
-      - name: Independent Reed-Solomon reference
-        run: python3 scripts/rs_reference.py
+      - name: Second-implementation Reed-Solomon reference
+        run: python3 scripts/rs_reference.py --check
 
       - name: Differential test against zxing-cpp
         run: |
-          python3 -m pip install zxing-cpp numpy
+          python3 -m pip install "zxing-cpp==3.2.2" numpy
           python3 scripts/verify_zxing.py --report docs/zxing_report.json

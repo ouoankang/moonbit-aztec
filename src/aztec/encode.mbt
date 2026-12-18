@@ -79,7 +79,8 @@ pub fn EncodeOptions::layers(
 ///|
 /// Emits an ECI designator with this value before the payload. The payload
 /// bytes are not transcoded; the caller supplies bytes in that character set
-/// (e.g. ECI 26 for UTF-8).
+/// (e.g. ECI 26 for UTF-8). Values outside 0..999999 are rejected by the
+/// encoder.
 pub fn EncodeOptions::eci(self : EncodeOptions, eci : Int32) -> EncodeOptions {
   { ..self, eci: Some(eci), }
 }
@@ -302,6 +303,13 @@ pub fn encode_with(
       "min_ecc_percent",
       "\{opts.min_ecc_percent} (expected 0..99)",
     )
+  }
+  match opts.eci {
+    Some(eci) =>
+      if eci < 0 || eci > 999999 {
+        raise InvalidParameter("eci", "\{eci} (expected 0..999999)")
+      }
+    None => ()
   }
   let hl = high_level_encode(data, { fnc1: opts.fnc1, eci: opts.eci, })
   let ecc_bits = hl.length() * opts.min_ecc_percent / 100 + 11

@@ -1,8 +1,7 @@
-// Lightweight renderers for a module matrix (SVG and PBM-needing nothing).
+// Presentation helpers for a module matrix: SVG output here, ASCII on Matrix.
 //
-// These are presentation helpers, not part of the ISO/IEC 24778 pipeline.
-// Text rendering lives on `Matrix::to_ascii`; SVG is here so examples in the
-// README and docs can be generated without a raster library.
+// These are not part of the ISO/IEC 24778 pipeline. SVG is here so README and
+// demo output can be produced without a raster library.
 
 ///|
 /// Renders the matrix as an SVG document: white background, black unit

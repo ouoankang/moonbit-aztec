@@ -224,6 +224,15 @@ test "encode/rejects empty, oversized and out-of-range inputs" {
     _ => ()
   }
   assert_true(bad_eci)
+  // Negative ECI values are not an alias for FNC1 in the public API; GS1 has
+  // its own option.
+  let mut neg_msg = ""
+  try @aztec.encode_with(b"HI", @aztec.EncodeOptions::new().eci(-1)) catch {
+    e => neg_msg = @aztec.error_message(e)
+  } noraise {
+    _ => ()
+  }
+  assert_true(neg_msg.contains("eci"))
 }
 
 ///|

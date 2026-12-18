@@ -13,8 +13,10 @@ moon fmt                              # 格式化，提交前必跑
 moon info                             # 刷新 pkg.generated.mbti
 moon check --deny-warn                # 默认目标零警告
 moon check --target js --deny-warn    # CLI 目标零警告
-moon check --target all               # wasm / wasm-gc / js / native
+moon check --target all               # wasm / wasm-gc / js / native 类型检查
 moon test --target wasm               # 单元测试（21 条）
+moon test --target js                 # 同一组 21 条（CI 两个目标都跑）
+python scripts/rs_reference.py --check  # RS 校验向量与测试钉住值一致
 moon test --target wasm --update      # 仅在有意变更快照时使用（本仓库当前无快照测试）
 ```
 
@@ -40,7 +42,9 @@ moon test --target wasm --update      # 仅在有意变更快照时使用（本�
 - 15×15 与 19×19 矩阵、53×53 与 113×113 的指纹：来自同一份输入分别跑本实现与
   zxing-cpp 3.2.2，确认两边矩阵逐模块相同后，把本实现的 `to_ascii(0)` 抄进
   `encode_test.mbt` / `decode_test.mbt`。
-- RS 校验字节：跑 `python scripts/rs_reference.py` 得到，抄进 `rs_wbtest.mbt`。
+- RS 校验字节：跑 `python scripts/rs_reference.py` 得到（同仓库的 Python 第二实现，
+  同一作者编写，非第三方权威），抄进 `rs_wbtest.mbt`；CI 用 `--check` 确认测试里
+  钉住的数值与脚本输出仍一致。
 
 ## 打钩子
 

@@ -87,9 +87,11 @@ pub fn DecodeResult::bytes(self : DecodeResult) -> Bytes {
 }
 
 ///|
-/// Text view of `bytes`: ECI 3/1 (and no ECI) as ISO-8859-1, ECI 26 as UTF-8
-/// (lossy), ECI 27/170 as ASCII, any other ECI falls back to ISO-8859-1 so no
-/// byte is ever lost from `bytes()`.
+/// Text view of `bytes`: default, ECI 1 and ECI 3 are decoded as ISO-8859-1
+/// and ECI 26 as UTF-8 (lossy). No other character set is transcoded: every
+/// other ECI (including 27/170) falls back to mapping each byte 1:1 to the
+/// same code point, so nothing from `bytes()` is ever lost and ASCII payloads
+/// under ECI 27/170 still read as ASCII.
 pub fn DecodeResult::text(self : DecodeResult) -> String {
   self.decoded_text
 }
@@ -286,7 +288,6 @@ fn extract_raw_bits(
 /// RS-corrects the data codewords and removes bit stuffing.
 fn correct_and_unstuff(
   raw : Array[Bool],
-  compact : Bool,
   layers : Int32,
   data_word_count : Int32,
 ) -> (BitBuf, Int32) raise AztecError {
@@ -301,14 +302,10 @@ fn correct_and_unstuff(
   let words = bits_to_words(raw, word_size, offset, total_words)
   let (corrected_words, corrected) = rs_decode(words, ec_count, field)
   let mask = (1 << word_size) - 1
-  let mut stuffed = 0
   for i = 0; i < data_word_count; i = i + 1 {
     let w = corrected_words[i]
     if w == 0 || w == mask {
       raise InvalidSymbolFormat("data: illegal all-zero/all-one codeword")
-    }
-    if w == 1 || w == mask - 1 {
-      stuffed = stuffed + 1
     }
   }
   let out = BitBuf::new()
@@ -324,8 +321,6 @@ fn correct_and_unstuff(
       }
     }
   }
-  let _ = stuffed
-  let _ = compact
   (out, corrected)
 }
 
@@ -593,7 +588,7 @@ fn decode_oriented(
   words : Int32,
 ) -> DecodeResult raise AztecError {
   let raw = extract_raw_bits(m, rot, compact, layers)
-  let (bits, corrected) = correct_and_unstuff(raw, compact, layers, words)
+  let (bits, corrected) = correct_and_unstuff(raw, layers, words)
   let (bytes, text, eci_values) = high_level_decode(bits)
   {
     compact_mode: compact,

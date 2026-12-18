@@ -130,8 +130,8 @@ test "decode/corrects flipped payload modules" {
 
 ///|
 test "decode/rejects matrices that are not readable Aztec symbols" {
-  // A 14x14 matrix is actually refused by from_ascii only if non-square rows
-  // are malformed; build the all-light 14x14 properly here.
+  // 14x14 is square, so from_ascii accepts it; decode must reject the even
+  // side length since an Aztec symbol always has an odd side.
   let rows14 : Array[String] = []
   for _i = 0; _i < 14; _i = _i + 1 {
     rows14.push(".".repeat(14))

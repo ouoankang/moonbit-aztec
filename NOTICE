@@ -60,6 +60,8 @@ Data tables and constants
 
 The character/mode tables, latch/shift costs, and field-generator conventions in
 src/aztec and the numeric vectors in src/aztec/rs_wbtest.mbt are normative
-data of the format (or outputs of scripts/rs_reference.py, a Python
-re-derivation kept in-tree for audit). They are distributed here under the
-Apache-2.0 license that covers the rest of this repository.
+data of the format, or outputs of scripts/rs_reference.py (a first-party
+re-derivation in Python, written for this repository by the project author and
+kept in-tree for audit; it is not third-party material and not an independent
+external oracle). They are distributed here under the Apache-2.0 license that
+covers the rest of this repository.

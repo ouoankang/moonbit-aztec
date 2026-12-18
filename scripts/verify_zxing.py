@@ -2,8 +2,9 @@
 """Cross-check moonbit-aztec against zxing-cpp 3.2.x in both directions.
 
 What `moon test` cannot prove is that a symbol is readable by an independent,
-production-grade decoder. This script builds a matrix of cases (ASCII, binary,
-UTF-8, GS1, ECI, forced layers, different ECC percentages) and checks:
+production-grade decoder. This script builds a matrix of cases (ASCII, raw
+binary, UTF-8 with automatic ECI 26, GS1/FNC1, forced layers, different ECC
+percentages) and checks:
 
   A. ours -> zxing-cpp : render our matrix to an image, let zxing-cpp read it,
                          compare the decoded bytes with the input.
@@ -307,7 +308,7 @@ def main():
     print("  A. ours -> zxing-cpp : %d/%d payloads read back identically" % (a_ok, len(cases)))
     print("  B. zxing-cpp -> ours : %d/%d matrices decoded identically" % (b_ok, len(cases)))
     print("     text comparisons  : %d/%d exact" % (text_ok, text_eligible))
-    print("  C. bit-identical matrices (default options, text/GS1): %d/%d" % (ident, ident_eligible))
+    print("  C. bit-identical matrices (default options, text cases): %d/%d" % (ident, ident_eligible))
     print("     same symbol size                                   : %d/%d" % (same_size, ident_eligible))
     if failures:
         print("\nFAILURES (%d):" % len(failures))
