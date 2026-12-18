@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "moonbitlang/core/encoding/utf8",
+  "ouoankang/moonbit-aztec/src/aztec",
+}
+
+pkgtype(kind: "executable")
+
+// Argument reading is the only target-specific thing this front end does, so
+// the executable is restricted to js (node) where `process.argv` exists.
+
+supported_targets = "js"
