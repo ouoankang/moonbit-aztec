@@ -1,0 +1,65 @@
+moonbit-aztec
+Copyright 2026 ouoankang
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+--------------------------------------------------------------------------
+Third-party references and verification-only materials
+--------------------------------------------------------------------------
+
+This repository is an original MoonBit implementation of the Aztec Code
+symmetric symbology defined by ISO/IEC 24778. The standard itself is not
+redistributed here. Two existing implementations were consulted and used as
+follows.
+
+1. ZXing (Java), https://github.com/zxing/zxing
+   License: Apache License 2.0
+
+   Read during development and used as the algorithmic reference for the
+   mode tables, the dynamic-programming high-level encoder (latch/shift
+   tables, state dominance rules, pair codes), bit stuffing, mode-message
+   and data layout, the matrix coordinate conventions, the GF(2^w) field
+   parameters, and the decoder's text/BINARY/FLG(n) tables. The MoonBit code
+   in src/aztec is an independent re-implementation written from those rules
+   and from the ISO/IEC 24778 format description; no Java source is compiled,
+   generated, or shipped.
+
+2. zxing-cpp 3.2.2, https://github.com/zxing-cpp/zxing-cpp
+   License: Apache License 2.0
+
+   Used only as an external verification oracle, never at build time or at
+   runtime:
+     - scripts/verify_zxing.py renders symbols produced by this library and
+       asks zxing-cpp's decoder to read them back; it also asks zxing-cpp's
+       encoder for matrices and decodes them with this library.
+     - The small golden matrices in src/aztec/encode_test.mbt and
+       src/aztec/decode_test.mbt are module-for-module identical to symbols
+       produced by both encoders for the listed plain strings.
+   Results of the latest run are stored in docs/zxing_report.json.
+
+3. Python packages used only by scripts/ (not needed to build, test, or use
+   the library):
+     - zxing-cpp 3.x (Apache-2.0), NumPy (BSD-3-Clause)
+
+No third-party source code, binary, or test corpus is bundled in the build
+of this library. The library depends only on moonbitlang/core.
+
+--------------------------------------------------------------------------
+Data tables and constants
+--------------------------------------------------------------------------
+
+The character/mode tables, latch/shift costs, and field-generator conventions in
+src/aztec and the numeric vectors in src/aztec/rs_wbtest.mbt are normative
+data of the format (or outputs of scripts/rs_reference.py, a Python
+re-derivation kept in-tree for audit). They are distributed here under the
+Apache-2.0 license that covers the rest of this repository.

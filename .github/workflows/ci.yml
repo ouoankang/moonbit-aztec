@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: check + test + zxing differential
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: Toolchain versions
+        run: moon version --all
+
+      - name: Type check every target
+        # No --deny-warn here: the runner installs the current toolchain, which
+        # adds deprecation warnings over time. The warning count is still
+        # printed; the local gate stays `moon check --deny-warn` on a pinned
+        # toolchain.
+        run: moon check --target all
+
+      - name: Unit tests
+        run: moon test --target wasm
+
+      - name: CLI smoke test
+        run: |
+          node --version
+          moon build --target js
+          JS=_build/js/debug/build/cmd/main/main.js
+          out=$(node "$JS" encode text:HELLO-123 --format text)
+          echo "$out" | head -n 1 | grep -qxF '..####........#'
+          spec=$(echo "$out" | paste -sd ';')
+          got=$(node "$JS" decode --ascii "$spec" --format text)
+          test "$got" = "HELLO-123"
+          info=$(node "$JS" info text:"Hello World! 123 #?")
+          test "$info" = "compact=true layers=2 words=20 size=19 ecc=33"
+
+      - name: Independent Reed-Solomon reference
+        run: python3 scripts/rs_reference.py
+
+      - name: Differential test against zxing-cpp
+        run: |
+          python3 -m pip install zxing-cpp numpy
+          python3 scripts/verify_zxing.py --report docs/zxing_report.json

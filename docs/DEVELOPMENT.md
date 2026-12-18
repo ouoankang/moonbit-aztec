@@ -1,0 +1,52 @@
+# 开发与验证
+
+## 环境
+
+- MoonBit 工具链：`moon 0.1.20261023` / `moonc 0.10.17`（本地实测；`moon version --all`）。
+- 本仓库启用 `rr_moon_mod` / `rr_moon_pkg`（`moon.mod` 与 `moon.pkg` 为 DSL 而非 JSON）。
+- 对拍脚本另需 Node（运行 js 目标 CLI）与 Python 3 + `zxing-cpp` + `numpy`。
+
+## 日常命令
+
+```bash
+moon fmt                              # 格式化，提交前必跑
+moon info                             # 刷新 pkg.generated.mbti
+moon check --deny-warn                # 默认目标零警告
+moon check --target js --deny-warn    # CLI 目标零警告
+moon check --target all               # wasm / wasm-gc / js / native
+moon test --target wasm               # 单元测试（21 条）
+moon test --target wasm --update      # 仅在有意变更快照时使用（本仓库当前无快照测试）
+```
+
+## 模块布局
+
+- `src/aztec/`：库本体，无 FFI、无外部依赖，仅 import `moonbitlang/core/encoding/utf8`。
+- `cmd/main/`：js-only CLI（读 `process.argv`），`moon.pkg` 声明 `supported_targets = "js"`，
+  所以 `moon check --target all` 不会试图为 native 编译它。
+- `scripts/`：不参与构建的验证脚本；`verify_zxing.py` 会执行 `moon build --target js`
+  并用 `node _build/js/debug/build/cmd/main/main.js` 驱动 CLI。
+
+## 改动时的顺序建议
+
+1. 改动 `src/aztec/*.mbt` 后先 `moon fmt && moon info && moon check --deny-warn`。
+2. `moon test --target wasm`。
+3. 如果动了编码器、解码器、模式表或 RS：跑 `python scripts/verify_zxing.py`，
+   确认「A 28/28、B 28/28、文本 24/24」三项仍为满；`C` 的两项（逐位一致 7/18、同尺寸
+   15/18）是观测值，变化时更新 `README.md` 与 `docs/CONFORMANCE.md` 的数字。
+4. 若新增了固定测试向量：把它的来源写进 NOTICE / CONFORMANCE（第三方生成物必须披露）。
+
+## 黄金向量的来历
+
+- 15×15 与 19×19 矩阵、53×53 与 113×113 的指纹：来自同一份输入分别跑本实现与
+  zxing-cpp 3.2.2，确认两边矩阵逐模块相同后，把本实现的 `to_ascii(0)` 抄进
+  `encode_test.mbt` / `decode_test.mbt`。
+- RS 校验字节：跑 `python scripts/rs_reference.py` 得到，抄进 `rs_wbtest.mbt`。
+
+## 打钩子
+
+```bash
+git config core.hooksPath .githooks
+```
+
+`.githooks/pre-commit` 只跑 `moon check` 与 `moon test --target wasm`（与 CI 的前两步一致，
+保持足够短，不会让人想绕过）；zxing 对拍留在 CI。

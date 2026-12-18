@@ -1,0 +1,25 @@
+{
+  "zxing_cpp_version": "3.2.2",
+  "cases": 28,
+  "ours_to_zxing": {
+    "ok": 28,
+    "total": 28
+  },
+  "zxing_to_ours": {
+    "ok": 28,
+    "total": 28
+  },
+  "text_exact": {
+    "ok": 24,
+    "total": 24
+  },
+  "bit_identical": {
+    "ok": 7,
+    "total": 18
+  },
+  "same_symbol_size": {
+    "ok": 15,
+    "total": 18
+  },
+  "failures": []
+}
