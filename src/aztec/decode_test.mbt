@@ -88,6 +88,8 @@ test "decode/zxing-cpp golden matrices" {
   assert_eq(res.layers(), 1)
   assert_eq(res.code_words(), 9)
   assert_eq(res.rotations(), 0)
+  assert_false(res.mirrored())
+  assert_false(res.inverted())
   assert_eq(res.corrected_errors(), 0)
   assert_eq(res.text(), "HELLO-123")
   assert_eq(res.bytes(), b"HELLO-123")
@@ -96,7 +98,87 @@ test "decode/zxing-cpp golden matrices" {
   let res2 = try! @aztec.decode(m2)
   assert_true(res2.compact())
   assert_eq(res2.layers(), 2)
+  assert_false(res2.mirrored())
+  assert_false(res2.inverted())
   assert_eq(res2.text(), "Hello World! 123 #?")
+}
+
+///|
+fn mirror_rows(rows : Array[String]) -> Array[String] {
+  let out : Array[String] = []
+  for y = 0; y < rows.length(); y = y + 1 {
+    let cs = rows[y].to_array()
+    let rev : Array[Char] = []
+    for x = 0; x < cs.length(); x = x + 1 {
+      rev.push(cs[cs.length() - 1 - x])
+    }
+    out.push(String::from_array(rev))
+  }
+  out
+}
+
+///|
+fn invert_rows(rows : Array[String]) -> Array[String] {
+  rows.map(fn(row) {
+    let cs = row.to_array()
+    for x = 0; x < cs.length(); x = x + 1 {
+      cs[x] = if cs[x] == '#' { '.' } else { '#' }
+    }
+    String::from_array(cs)
+  })
+}
+
+///|
+test "decode/recognises mirrored matrices in all four rotations" {
+  // ISO/IEC 24778:2024 clause 4.2 b): mirror images are inherent. Observed =
+  // mirror(rotate_cw^k(base)); the decoder reflects first, then applies the
+  // same rotation correction as an unmirrored symbol.
+  let base = rows_of(ZX_HELLO)
+  let expected_rot = [0, 3, 2, 1]
+  let mut rotated = base
+  for k = 0; k < 4; k = k + 1 {
+    let res = try! @aztec.decode(try! matrix_of_rows(mirror_rows(rotated)))
+    assert_eq(res.text(), "HELLO-123", msg="k=\{k}")
+    assert_true(res.mirrored(), msg="k=\{k}")
+    assert_false(res.inverted(), msg="k=\{k}")
+    assert_eq(res.rotations(), expected_rot[k], msg="k=\{k}")
+    assert_eq(res.corrected_errors(), 0, msg="k=\{k}")
+    rotated = rotate_cw(rotated)
+  }
+  // The other order (mirror first, then rotate clockwise) matches with the
+  // rotation count equal to the number of clockwise turns applied.
+  let mut rotated = mirror_rows(base)
+  for k = 0; k < 4; k = k + 1 {
+    let res = try! @aztec.decode(try! matrix_of_rows(rotated))
+    assert_eq(res.text(), "HELLO-123", msg="rot-mirror k=\{k}")
+    assert_true(res.mirrored(), msg="rot-mirror k=\{k}")
+    assert_eq(res.rotations(), k, msg="rot-mirror k=\{k}")
+    rotated = rotate_cw(rotated)
+  }
+}
+
+///|
+test "decode/recognises reflectance-reversed matrices" {
+  // ISO/IEC 24778:2024 clause 4.2 a): reflectance reversal is inherent.
+  let base = rows_of(ZX_HELLO)
+  let inverted = invert_rows(base)
+  let res = try! @aztec.decode(try! matrix_of_rows(inverted))
+  assert_eq(res.text(), "HELLO-123")
+  assert_true(res.inverted())
+  assert_false(res.mirrored())
+  assert_eq(res.rotations(), 0)
+  // Reversed + rotated 90 degrees clockwise.
+  let res2 = try! @aztec.decode(try! matrix_of_rows(rotate_cw(inverted)))
+  assert_eq(res2.text(), "HELLO-123")
+  assert_true(res2.inverted())
+  assert_false(res2.mirrored())
+  assert_eq(res2.rotations(), 3)
+  // Reversed and mirrored together.
+  let res3 = try! @aztec.decode(try! matrix_of_rows(mirror_rows(inverted)))
+  assert_eq(res3.text(), "HELLO-123")
+  assert_true(res3.inverted())
+  assert_true(res3.mirrored())
+  assert_eq(res3.rotations(), 0)
 }
 
 ///|
@@ -107,6 +189,8 @@ test "decode/finds the symbol in all four rotations" {
   for k = 0; k < 4; k = k + 1 {
     let res = try! @aztec.decode(try! matrix_of_rows(rows))
     assert_eq(res.text(), "HELLO-123", msg="k=\{k}")
+    assert_false(res.mirrored(), msg="k=\{k}")
+    assert_false(res.inverted(), msg="k=\{k}")
     assert_eq(res.rotations(), expected_rot[k], msg="k=\{k}")
     rows = rotate_cw(rows)
   }

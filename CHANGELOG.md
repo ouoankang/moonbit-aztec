@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.0 — 2026-12-21
+
+明确目标标准版本为 **ISO/IEC 24778:2024（第二版）** 并补齐其固有（Inherent）行为。
+
+### 解码（矩阵级，sans-IO）
+
+- **镜像图像识别**（2024 版 4.2 b 固有行为）：自动尝试原图与水平镜像 × 4 个 90°
+  旋转（全部 8 种 dihedral 取向），`DecodeResult::mirrored()` 报告是否镜像；
+- **反射率反转识别**（2024 版 4.2 a 固有行为）：自动尝试正常与逐位反色两种极性，
+  `DecodeResult::inverted()` 报告是否反色；
+- 解码搜索覆盖 4 旋转 × 2 镜像 × 2 极性 × compact/full 共 32 种假设；正常直立矩阵
+  仍优先命中，既有输入的 `rotations()` 结果不变；CLI kv 输出增加 `mirrored=`、
+  `inverted=` 字段。
+
+### 文档与范围
+
+- README 与 `docs/CONFORMANCE.md` 新增 **ISO/IEC 24778:2024 条款覆盖表**：4.2 固有
+  行为（反射率反转、镜像、方向无关、compact/full 自动区分）全部实现；可选特性中
+  ECI/FNC1 已实现，Structured Append、Reader Initialization Symbols、Aztec Runes
+  （Annex A）明确不在本期交付；图像层（14.2–14.3）、符号质量（15）、人可读文本
+  （13.1）非本库范围。
+- 移除此前不准确的「不支持 FNC2–FNC6」表述（FNC2–FNC6 不属于 Aztec Code 标准）。
+
+### 验证
+
+- 单元测试 22 → 24（wasm 与 js 均 24/24）：镜像 × 四个旋转（先镜像后旋转、先旋转
+  后镜像两种次序）、逐位反色及其旋转/镜像组合，均断言 `mirrored()` / `inverted()`。
+- `scripts/verify_zxing.py` 新增 D 组：水平镜像矩阵我方识别且 zxing-cpp 读回一致，
+  2/2；其余 A 28/28、B 28/28、文本 24/24、C 7/18 与 15/18 不变。
+
 ## 0.1.0 — 2026-12-18
 
 首个公开版本：Aztec Code（ISO/IEC 24778）纯 MoonBit 编解码库。
@@ -31,9 +61,10 @@
 - `moon check --deny-warn` 与 `moon check --target all` 通过；`moon check --target js
   --deny-warn` 通过。
 
-### 已知边界
+### 已知边界（0.1.0 时点）
 
-- 不含图像定位/二值化/透视校正；不支持 Aztec Rune、FNC2–FNC6、结构化追加；
+- 不含图像定位/二值化/透视校正；镜像图像与反射率反转在 0.1.0 尚未实现（0.2.0
+  已补齐）；Structured Append、Reader Initialization Symbols、Aztec Runes 未实现；
   除默认/ECI 1/3/26 外的 ECI 不按声明字符集转码，`text()` 逐字节 Latin-1 兜底，
   `bytes()` 保留原始字节；32 层容量上界未做穷尽搜索（已实测到 2200 字节 / full 32 层）。
 - 编码选项校验：`eci` 必须在 0..999999（负值不再被当作 FNC1；GS1 请用 `.gs1()`）。

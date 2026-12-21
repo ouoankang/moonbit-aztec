@@ -13,6 +13,10 @@ percentages) and checks:
                          and (for text) the decoded string.
   C. bit identity      : report how many ASCII/UTF-8 symbols are module-for-
                          module identical to zxing-cpp's encoder output.
+  D. mirror image      : ISO/IEC 24778:2024 clause 4.2 b) makes mirror-image
+                         decoding an inherent behaviour. Reflect our symbols
+                         horizontally and check that our decoder reports
+                         mirrored=true and that zxing-cpp also reads them.
 
 Dependencies (not needed at build time or by the library):
     pip install zxing-cpp numpy
@@ -240,6 +244,7 @@ def main():
     ident_eligible = 0
     a_ok = b_ok = 0
     text_ok = text_eligible = 0
+    mirror_ok = mirror_total = 0
 
     for case in cases:
         name = case["name"]
@@ -304,12 +309,40 @@ def main():
             if rows == zrows:
                 ident += 1
 
+    # ---- D: inherent mirror-image recognition (clause 4.2 b) ------------
+    for spec, expect in (
+        ("text:HELLO-123", "HELLO-123"),
+        ("text:Hello World! 123 #?", "Hello World! 123 #?"),
+    ):
+        mirror_total += 1
+        try:
+            mrows = [r[::-1] for r in our_encode_rows(spec)]
+            fields = our_decode(mrows)
+            ours_ok = (
+                fields.get("ok") == "1"
+                and fields.get("mirrored") == "true"
+                and fields.get("inverted") == "false"
+                and fields.get("rotated") == "0"
+                and fields.get("text") == expect
+            )
+            if not ours_ok:
+                failures.append("%s: our decoder did not recognise mirrored matrix: %s" % (spec[:24], fields))
+            res = zxingcpp.read_barcodes(rows_to_numpy(mrows), is_pure=True)
+            zx_ok = bool(res) and res[0].bytes == expect.encode("utf-8")
+            if not zx_ok:
+                failures.append("%s: zxing-cpp could not read mirrored rendering" % spec[:24])
+            if ours_ok and zx_ok:
+                mirror_ok += 1
+        except Exception as e:
+            failures.append("%s: mirror check crashed: %s" % (spec[:24], e))
+
     print("moonbit-aztec x zxing-cpp differential check")
     print("  A. ours -> zxing-cpp : %d/%d payloads read back identically" % (a_ok, len(cases)))
     print("  B. zxing-cpp -> ours : %d/%d matrices decoded identically" % (b_ok, len(cases)))
     print("     text comparisons  : %d/%d exact" % (text_ok, text_eligible))
     print("  C. bit-identical matrices (default options, text cases): %d/%d" % (ident, ident_eligible))
     print("     same symbol size                                   : %d/%d" % (same_size, ident_eligible))
+    print("  D. mirrored matrices recognised by both readers       : %d/%d" % (mirror_ok, mirror_total))
     if failures:
         print("\nFAILURES (%d):" % len(failures))
         for f in failures:
@@ -322,6 +355,7 @@ def main():
         "text_exact": {"ok": text_ok, "total": text_eligible},
         "bit_identical": {"ok": ident, "total": ident_eligible},
         "same_symbol_size": {"ok": same_size, "total": ident_eligible},
+        "mirror_recognition": {"ok": mirror_ok, "total": mirror_total},
         "failures": failures,
     }
     if args.report:

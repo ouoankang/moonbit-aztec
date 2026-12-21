@@ -18,9 +18,13 @@ Third-party references and verification-only materials
 --------------------------------------------------------------------------
 
 This repository is an original MoonBit implementation of the Aztec Code
-symmetric symbology defined by ISO/IEC 24778. The standard itself is not
-redistributed here. Two existing implementations were consulted and used as
-follows.
+symbology defined by ISO/IEC 24778:2024 (second edition, 2024-04-09; it
+cancels and replaces ISO/IEC 24778:2008). The target standard version of this
+library is ISO/IEC 24778:2024; the standard itself is not redistributed here.
+Clause coverage (inherent behaviours 4.2 a)/b), optional features 4.2 c)-f),
+reference decode algorithm clauses, and out-of-scope image/print-quality
+clauses) is documented in README.md and docs/CONFORMANCE.md. Two existing
+implementations were consulted and used as follows.
 
 1. ZXing (Java), https://github.com/zxing/zxing
    License: Apache License 2.0
@@ -29,10 +33,11 @@ follows.
    mode tables, the dynamic-programming high-level encoder (latch/shift
    tables, state dominance rules, pair codes), bit stuffing, mode-message
    and data layout, the matrix coordinate conventions, the GF(2^w) field
-   parameters, and the decoder's text/BINARY/FLG(n) tables. The MoonBit code
-   in src/aztec is an independent re-implementation written from those rules
-   and from the ISO/IEC 24778 format description; no Java source is compiled,
-   generated, or shipped.
+   parameters, and the decoder's text/BINARY/FLG(n) tables, plus the
+   orientation and mirror-image handling required by clause 4.2 b) and the
+   reference decode algorithm. The MoonBit code in src/aztec is an independent
+   re-implementation written from those rules and from the ISO/IEC 24778:2024
+   format description; no Java source is compiled, generated, or shipped.
 
 2. zxing-cpp 3.2.2, https://github.com/zxing-cpp/zxing-cpp
    License: Apache License 2.0
@@ -41,7 +46,9 @@ follows.
    runtime:
      - scripts/verify_zxing.py renders symbols produced by this library and
        asks zxing-cpp's decoder to read them back; it also asks zxing-cpp's
-       encoder for matrices and decodes them with this library.
+       encoder for matrices and decodes them with this library. It also renders
+       horizontally mirrored copies of our symbols and asks zxing-cpp's reader
+       to decode them (clause 4.2 b) mirror-image check).
      - The small golden matrices in src/aztec/encode_test.mbt and
        src/aztec/decode_test.mbt are module-for-module identical to symbols
        produced by both encoders for the listed plain strings.

@@ -1,5 +1,7 @@
 # 开发与验证
 
+目标标准：ISO/IEC 24778:2024（第二版）；逐项覆盖见 README「目标标准与交付范围」与 `docs/CONFORMANCE.md` 第 0 节。
+
 ## 环境
 
 - MoonBit 工具链：`moon 0.1.20261023` / `moonc 0.10.17`（本地实测；`moon version --all`）。
@@ -14,8 +16,8 @@ moon info                             # 刷新 pkg.generated.mbti
 moon check --deny-warn                # 默认目标零警告
 moon check --target js --deny-warn    # CLI 目标零警告
 moon check --target all               # wasm / wasm-gc / js / native 类型检查
-moon test --target wasm               # 单元测试（22 条）
-moon test --target js                 # 同一组 22 条（CI 两个目标都跑）
+moon test --target wasm               # 单元测试（24 条）
+moon test --target js                 # 同一组 24 条（CI 两个目标都跑）
 python scripts/rs_reference.py --check  # RS 校验向量与测试钉住值一致
 moon test --target wasm --update      # 仅在有意变更快照时使用（本仓库当前无快照测试）
 ```

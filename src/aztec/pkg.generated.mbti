@@ -41,7 +41,9 @@ pub fn DecodeResult::compact(Self) -> Bool
 pub fn DecodeResult::corrected_errors(Self) -> Int32
 pub fn DecodeResult::eci_summary(Self) -> String
 pub fn DecodeResult::eci_values(Self) -> Array[Int32]
+pub fn DecodeResult::inverted(Self) -> Bool
 pub fn DecodeResult::layers(Self) -> Int32
+pub fn DecodeResult::mirrored(Self) -> Bool
 pub fn DecodeResult::rotations(Self) -> Int32
 pub fn DecodeResult::text(Self) -> String
 

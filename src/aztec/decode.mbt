@@ -2,9 +2,12 @@
 //
 // This is the inverse of encode.mbt plus the high-level tables of
 // ZXing's Aztec Decoder. It deliberately does NOT locate symbols in images:
-// the caller supplies a square matrix sampled from a symbol. As a small
-// convenience the decoder tries the four 90-degree rotations of the matrix and
-// keeps the first one whose mode message and data checks pass.
+// the caller supplies a square matrix sampled from a symbol. ISO/IEC 24778:2024
+// clause 4.2 lists reflectance reversal and mirror images as inherent
+// behaviours, and clause 14.4.4 requires the reader to determine orientation
+// and mirror reversal; at the matrix level this decoder therefore tries the
+// four 90-degree rotations, both mirror images, and both polarities, and keeps
+// the first hypothesis whose mode message and data checks pass.
 //
 // Layers:
 //   mode message  read from the ring just outside the bullseye, RS(4-bit) in GF(16)
@@ -21,6 +24,8 @@ pub struct DecodeResult {
   priv word_count : Int32
   priv corrected : Int32
   priv rotation : Int32
+  priv mirrored : Bool
+  priv inverted : Bool
   priv eci_values : Array[Int32]
   priv raw_bytes : Bytes
   priv decoded_text : String
@@ -53,6 +58,20 @@ pub fn DecodeResult::corrected_errors(self : DecodeResult) -> Int32 {
 /// symbol became readable (0 means the matrix was already upright).
 pub fn DecodeResult::rotations(self : DecodeResult) -> Int32 {
   self.rotation
+}
+
+///|
+/// Whether the symbol only became readable after reflecting the matrix
+/// (ISO/IEC 24778:2024 inherent mirror-image behaviour).
+pub fn DecodeResult::mirrored(self : DecodeResult) -> Bool {
+  self.mirrored
+}
+
+///|
+/// Whether the symbol only became readable after inverting every module
+/// (ISO/IEC 24778:2024 inherent reflectance-reversal behaviour).
+pub fn DecodeResult::inverted(self : DecodeResult) -> Bool {
+  self.inverted
 }
 
 ///|
@@ -108,40 +127,68 @@ fn symbol_size(layers : Int32, compact : Bool) -> Int32 {
 }
 
 ///|
-/// Reads the module at `(x, y)` after rotating the matrix `rot` quarter-turns.
-fn get_rot(m : Matrix, x : Int32, y : Int32, rot : Int32) -> Bool {
+/// Reads the module at canonical `(x, y)` after optionally reflecting the
+/// matrix horizontally (`mirrored`), inverting its polarity (`inverted`), and
+/// rotating it `rot` quarter-turns. Reflection is undone first, so `rot` has
+/// the same meaning for mirrored and unmirrored input: the number of clockwise
+/// quarter-turns that make the (de-mirrored) matrix upright. For non-mirrored,
+/// non-inverted input this is exactly the original four-rotation formula.
+fn get_rot(
+  m : Matrix,
+  x : Int32,
+  y : Int32,
+  rot : Int32,
+  mirrored : Bool,
+  inverted : Bool,
+) -> Bool {
   let n = m.size
-  match rot {
-    0 => m.get_unsafe(x, y)
-    1 => m.get_unsafe(y, n - 1 - x)
-    2 => m.get_unsafe(n - 1 - x, n - 1 - y)
-    _ => m.get_unsafe(n - 1 - y, x)
+  let (cx, cy) = match (mirrored, rot) {
+    (false, 0) => (x, y)
+    (false, 1) => (y, n - 1 - x)
+    (false, 2) => (n - 1 - x, n - 1 - y)
+    (false, _) => (n - 1 - y, x)
+    (true, 0) => (n - 1 - x, y)
+    (true, 1) => (n - 1 - y, n - 1 - x)
+    (true, 2) => (x, n - 1 - y)
+    (true, _) => (y, x)
+  }
+  let v = m.get_unsafe(cx, cy)
+  if inverted {
+    !v
+  } else {
+    v
   }
 }
 
 ///|
 /// Collects the mode message bits around the bullseye in the order the
 /// encoder wrote them: top, right, bottom (right-to-left), left (bottom-up).
-fn read_mode_bits(m : Matrix, rot : Int32, compact : Bool) -> Array[Bool] {
+fn read_mode_bits(
+  m : Matrix,
+  rot : Int32,
+  compact : Bool,
+  mirrored : Bool,
+  inverted : Bool,
+) -> Array[Bool] {
   let center = m.size / 2
   if compact {
     let bits = Array::make(28, false)
     for i = 0; i < 7; i = i + 1 {
       let offset = center - 3 + i
-      bits[i] = get_rot(m, offset, center - 5, rot)
-      bits[i + 7] = get_rot(m, center + 5, offset, rot)
-      bits[20 - i] = get_rot(m, offset, center + 5, rot)
-      bits[27 - i] = get_rot(m, center - 5, offset, rot)
+      bits[i] = get_rot(m, offset, center - 5, rot, mirrored, inverted)
+      bits[i + 7] = get_rot(m, center + 5, offset, rot, mirrored, inverted)
+      bits[20 - i] = get_rot(m, offset, center + 5, rot, mirrored, inverted)
+      bits[27 - i] = get_rot(m, center - 5, offset, rot, mirrored, inverted)
     }
     bits
   } else {
     let bits = Array::make(40, false)
     for i = 0; i < 10; i = i + 1 {
       let offset = center - 5 + i + i / 5
-      bits[i] = get_rot(m, offset, center - 7, rot)
-      bits[i + 10] = get_rot(m, center + 7, offset, rot)
-      bits[29 - i] = get_rot(m, offset, center + 7, rot)
-      bits[39 - i] = get_rot(m, center - 7, offset, rot)
+      bits[i] = get_rot(m, offset, center - 7, rot, mirrored, inverted)
+      bits[i + 10] = get_rot(m, center + 7, offset, rot, mirrored, inverted)
+      bits[29 - i] = get_rot(m, offset, center + 7, rot, mirrored, inverted)
+      bits[39 - i] = get_rot(m, center - 7, offset, rot, mirrored, inverted)
     }
     bits
   }
@@ -175,8 +222,10 @@ fn decode_mode_message(
   m : Matrix,
   rot : Int32,
   compact : Bool,
+  mirrored : Bool,
+  inverted : Bool,
 ) -> (Int32, Int32) raise AztecError {
-  let bits = read_mode_bits(m, rot, compact)
+  let bits = read_mode_bits(m, rot, compact, mirrored, inverted)
   let total_words = if compact { 7 } else { 10 }
   let data_words = if compact { 2 } else { 4 }
   let words = bits_to_words(bits, 4, 0, total_words)
@@ -227,6 +276,8 @@ fn extract_raw_bits(
   rot : Int32,
   compact : Bool,
   layers : Int32,
+  mirrored : Bool,
+  inverted : Bool,
 ) -> Array[Bool] {
   let base = (if compact { 11 } else { 14 }) + layers * 4
   let map = Array::make(base, 0)
@@ -258,24 +309,32 @@ fn extract_raw_bits(
           map[low + k],
           map[low + j],
           rot,
+          mirrored,
+          inverted,
         )
         raw[row_offset + 2 * row_size + col_offset + k] = get_rot(
           m,
           map[low + j],
           map[high - k],
           rot,
+          mirrored,
+          inverted,
         )
         raw[row_offset + 4 * row_size + col_offset + k] = get_rot(
           m,
           map[high - k],
           map[high - j],
           rot,
+          mirrored,
+          inverted,
         )
         raw[row_offset + 6 * row_size + col_offset + k] = get_rot(
           m,
           map[high - j],
           map[low + k],
           rot,
+          mirrored,
+          inverted,
         )
       }
     }
@@ -586,8 +645,10 @@ fn decode_oriented(
   compact : Bool,
   layers : Int32,
   words : Int32,
+  mirrored : Bool,
+  inverted : Bool,
 ) -> DecodeResult raise AztecError {
-  let raw = extract_raw_bits(m, rot, compact, layers)
+  let raw = extract_raw_bits(m, rot, compact, layers, mirrored, inverted)
   let (bits, corrected) = correct_and_unstuff(raw, layers, words)
   let (bytes, text, eci_values) = high_level_decode(bits)
   {
@@ -596,6 +657,8 @@ fn decode_oriented(
     word_count: words,
     corrected,
     rotation: rot,
+    mirrored,
+    inverted,
     eci_values,
     raw_bytes: bytes,
     decoded_text: text,
@@ -603,8 +666,13 @@ fn decode_oriented(
 }
 
 ///|
-/// Decodes a sampled module matrix. Tries the four 90-degree rotations and both
-/// compact/full mode-message rings and returns the first consistent result.
+/// Decodes a sampled module matrix. Following ISO/IEC 24778:2024 inherent
+/// behaviours (clause 4.2) and the reference decode algorithm (14.4.4), it
+/// tries the four 90-degree rotations, both mirror images and both polarities
+/// (normal and reflectance-reversed), against both compact/full mode-message
+/// rings, and returns the first consistent result. Normal upright input is
+/// tried first, so its `rotations()`, `mirrored()` and `inverted()` are all
+/// zero/false and earlier behaviour is unchanged.
 ///
 /// Raises `InvalidSymbolFormat` if no orientation carries a plausible mode
 /// message, and `UncorrectableError` if one did but the data block could not
@@ -617,22 +685,34 @@ pub fn decode(matrix : Matrix) -> DecodeResult raise AztecError {
     )
   }
   let mut had_candidate = false
-  for rot = 0; rot < 4; rot = rot + 1 {
-    for hyp = 0; hyp < 2; hyp = hyp + 1 {
-      let compact = hyp == 0
-      let mode = decode_mode_message(matrix, rot, compact) catch {
-        _ => continue
+  for polarity = 0; polarity < 2; polarity = polarity + 1 {
+    let inverted = polarity == 1
+    for reflection = 0; reflection < 2; reflection = reflection + 1 {
+      let mirrored = reflection == 1
+      for rot = 0; rot < 4; rot = rot + 1 {
+        for hyp = 0; hyp < 2; hyp = hyp + 1 {
+          let compact = hyp == 0
+          let mode = decode_mode_message(
+            matrix, rot, compact, mirrored, inverted,
+          ) catch {
+            _ => continue
+          }
+          let (layers, words) = mode
+          had_candidate = true
+          let result = decode_oriented(
+            matrix, rot, compact, layers, words, mirrored, inverted,
+          ) catch {
+            _ => continue
+          }
+          return result
+        }
       }
-      let (layers, words) = mode
-      had_candidate = true
-      let result = decode_oriented(matrix, rot, compact, layers, words) catch {
-        _ => continue
-      }
-      return result
     }
   }
   if had_candidate {
     raise UncorrectableError
   }
-  raise InvalidSymbolFormat("no valid Aztec mode message in any rotation")
+  raise InvalidSymbolFormat(
+    "no valid Aztec mode message in any rotation, mirror image or polarity",
+  )
 }

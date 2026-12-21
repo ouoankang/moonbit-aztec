@@ -1,6 +1,6 @@
 // Presentation helpers for a module matrix: SVG output here, ASCII on Matrix.
 //
-// These are not part of the ISO/IEC 24778 pipeline. SVG is here so README and
+// These are not part of the ISO/IEC 24778:2024 pipeline. SVG is here so README and
 // demo output can be produced without a raster library.
 
 ///|

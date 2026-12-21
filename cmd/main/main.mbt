@@ -24,7 +24,7 @@ fn fail(message : String) -> Unit {
 ///|
 fn usage() -> Unit {
   let text =
-    #|moonbit-aztec — Aztec Code (ISO/IEC 24778) encoder / decoder in pure MoonBit
+    #|moonbit-aztec — Aztec Code (ISO/IEC 24778:2024) encoder / decoder in pure MoonBit
     #|
     #|usage:
     #|  moonbit-aztec encode <payload> [options]
@@ -284,7 +284,7 @@ fn run_decode(ascii_spec : String, format : String) -> Unit {
     println(decoded.text())
   } else {
     println(
-      "ok=1 compact=\{decoded.compact()} layers=\{decoded.layers()} words=\{decoded.code_words()} corrected=\{decoded.corrected_errors()} rotated=\{decoded.rotations()} eci=\{decoded.eci_summary()} bytes_hex=\{bytes_to_hex(decoded.bytes())}",
+      "ok=1 compact=\{decoded.compact()} layers=\{decoded.layers()} words=\{decoded.code_words()} corrected=\{decoded.corrected_errors()} rotated=\{decoded.rotations()} mirrored=\{decoded.mirrored()} inverted=\{decoded.inverted()} eci=\{decoded.eci_summary()} bytes_hex=\{bytes_to_hex(decoded.bytes())}",
     )
     println("text=\{decoded.text()}")
   }

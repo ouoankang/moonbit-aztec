@@ -21,5 +21,9 @@
     "ok": 15,
     "total": 18
   },
+  "mirror_recognition": {
+    "ok": 2,
+    "total": 2
+  },
   "failures": []
 }

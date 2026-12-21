@@ -1,6 +1,6 @@
 // Aztec Code encoder: packed bits -> codewords -> mode message -> matrix.
 //
-// Pipeline (ISO/IEC 24778, mirrored from ZXing's Aztec Encoder):
+// Pipeline (ISO/IEC 24778:2024, mirrored from ZXing's Aztec Encoder):
 //
 //   1. high-level encode        bytes -> variable-width mode stream (highlevel.mbt)
 //   2. bit stuffing             mode stream -> codewords that avoid all-ones/all-zeros
@@ -15,7 +15,7 @@
 
 ///|
 /// Error correction minimum as a percentage of the high-level bit stream.
-/// ISO/IEC 24778 recommends at least 23% + 3 words; ZXing's default is 33.
+/// ISO/IEC 24778:2024 recommends at least 23% + 3 words; ZXing's default is 33.
 pub let default_ecc_percent : Int32 = 33
 
 ///|
