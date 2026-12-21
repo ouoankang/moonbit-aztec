@@ -94,6 +94,7 @@ test "decode/zxing-cpp golden matrices" {
   assert_eq(res.text(), "HELLO-123")
   assert_eq(res.bytes(), b"HELLO-123")
   assert_eq(res.eci_summary(), "default")
+  assert_eq(res.symbology_identifier(), "]z0")
   let m2 = try! @aztec.Matrix::from_ascii(ZX_HELLO_2)
   let res2 = try! @aztec.decode(m2)
   assert_true(res2.compact())
@@ -101,6 +102,7 @@ test "decode/zxing-cpp golden matrices" {
   assert_false(res2.mirrored())
   assert_false(res2.inverted())
   assert_eq(res2.text(), "Hello World! 123 #?")
+  assert_eq(res2.symbology_identifier(), "]z0")
 }
 
 ///|
@@ -158,27 +160,32 @@ test "decode/recognises mirrored matrices in all four rotations" {
 }
 
 ///|
-test "decode/recognises reflectance-reversed matrices" {
+test "decode/recognises reflectance-reversed matrices in every orientation" {
   // ISO/IEC 24778:2024 clause 4.2 a): reflectance reversal is inherent.
+  // Exercise all 16 combinations: polarity (normal/inverted) x mirror (no/yes)
+  // x 90-degree rotations, built as mirror(rotate^k(base)) with optional
+  // inversion.
   let base = rows_of(ZX_HELLO)
-  let inverted = invert_rows(base)
-  let res = try! @aztec.decode(try! matrix_of_rows(inverted))
-  assert_eq(res.text(), "HELLO-123")
-  assert_true(res.inverted())
-  assert_false(res.mirrored())
-  assert_eq(res.rotations(), 0)
-  // Reversed + rotated 90 degrees clockwise.
-  let res2 = try! @aztec.decode(try! matrix_of_rows(rotate_cw(inverted)))
-  assert_eq(res2.text(), "HELLO-123")
-  assert_true(res2.inverted())
-  assert_false(res2.mirrored())
-  assert_eq(res2.rotations(), 3)
-  // Reversed and mirrored together.
-  let res3 = try! @aztec.decode(try! matrix_of_rows(mirror_rows(inverted)))
-  assert_eq(res3.text(), "HELLO-123")
-  assert_true(res3.inverted())
-  assert_true(res3.mirrored())
-  assert_eq(res3.rotations(), 0)
+  let expected_rot = [0, 3, 2, 1]
+  for inv = 0; inv < 2; inv = inv + 1 {
+    for mir = 0; mir < 2; mir = mir + 1 {
+      let mut rotated = base
+      for k = 0; k < 4; k = k + 1 {
+        let mut rows = if mir == 1 { mirror_rows(rotated) } else { rotated }
+        if inv == 1 {
+          rows = invert_rows(rows)
+        }
+        let res = try! @aztec.decode(try! matrix_of_rows(rows))
+        let tag = "inv=\{inv} mir=\{mir} k=\{k}"
+        assert_eq(res.text(), "HELLO-123", msg=tag)
+        assert_eq(res.inverted(), inv == 1, msg=tag)
+        assert_eq(res.mirrored(), mir == 1, msg=tag)
+        assert_eq(res.rotations(), expected_rot[k], msg=tag)
+        assert_eq(res.corrected_errors(), 0, msg=tag)
+        rotated = rotate_cw(rotated)
+      }
+    }
+  }
 }
 
 ///|
@@ -227,6 +234,31 @@ test "decode/rejects matrices that are not readable Aztec symbols" {
     _ => ()
   }
   assert_true(even)
+  // 11x11 is the Rune size; the optional Rune symbology is not supported,
+  // so a plain 11x11 all-light matrix must be rejected as an Aztec symbol.
+  let rows11 : Array[String] = []
+  for _i = 0; _i < 11; _i = _i + 1 {
+    rows11.push(".".repeat(11))
+  }
+  let mut eleven = false
+  try @aztec.decode(try! matrix_of_rows(rows11)) catch {
+    _ => eleven = true
+  } noraise {
+    _ => ()
+  }
+  assert_true(eleven)
+  // 13x13 is odd but too small for either format; must reject, not crash.
+  let rows13 : Array[String] = []
+  for _i = 0; _i < 13; _i = _i + 1 {
+    rows13.push(".".repeat(13))
+  }
+  let mut thirteen = false
+  try @aztec.decode(try! matrix_of_rows(rows13)) catch {
+    _ => thirteen = true
+  } noraise {
+    _ => ()
+  }
+  assert_true(thirteen)
   let all_dark : Array[String] = []
   for _i = 0; _i < 15; _i = _i + 1 {
     all_dark.push("#".repeat(15))

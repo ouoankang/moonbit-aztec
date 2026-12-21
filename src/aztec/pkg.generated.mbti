@@ -45,6 +45,7 @@ pub fn DecodeResult::inverted(Self) -> Bool
 pub fn DecodeResult::layers(Self) -> Int32
 pub fn DecodeResult::mirrored(Self) -> Bool
 pub fn DecodeResult::rotations(Self) -> Int32
+pub fn DecodeResult::symbology_identifier(Self) -> String
 pub fn DecodeResult::text(Self) -> String
 
 pub struct EncodeOptions {

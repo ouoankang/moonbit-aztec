@@ -284,7 +284,7 @@ fn run_decode(ascii_spec : String, format : String) -> Unit {
     println(decoded.text())
   } else {
     println(
-      "ok=1 compact=\{decoded.compact()} layers=\{decoded.layers()} words=\{decoded.code_words()} corrected=\{decoded.corrected_errors()} rotated=\{decoded.rotations()} mirrored=\{decoded.mirrored()} inverted=\{decoded.inverted()} eci=\{decoded.eci_summary()} bytes_hex=\{bytes_to_hex(decoded.bytes())}",
+      "ok=1 compact=\{decoded.compact()} layers=\{decoded.layers()} words=\{decoded.code_words()} corrected=\{decoded.corrected_errors()} rotated=\{decoded.rotations()} mirrored=\{decoded.mirrored()} inverted=\{decoded.inverted()} symbology=\{decoded.symbology_identifier()} eci=\{decoded.eci_summary()} bytes_hex=\{bytes_to_hex(decoded.bytes())}",
     )
     println("text=\{decoded.text()}")
   }

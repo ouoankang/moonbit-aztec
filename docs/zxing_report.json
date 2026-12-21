@@ -25,5 +25,9 @@
     "ok": 2,
     "total": 2
   },
+  "symbology_identifier": {
+    "ok": 28,
+    "total": 28
+  },
   "failures": []
 }

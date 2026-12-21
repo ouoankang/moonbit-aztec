@@ -29,6 +29,7 @@ pub struct DecodeResult {
   priv eci_values : Array[Int32]
   priv raw_bytes : Bytes
   priv decoded_text : String
+  priv symbology : String
 }
 
 ///|
@@ -113,6 +114,15 @@ pub fn DecodeResult::bytes(self : DecodeResult) -> Bytes {
 /// under ECI 27/170 still read as ASCII.
 pub fn DecodeResult::text(self : DecodeResult) -> String {
   self.decoded_text
+}
+
+///|
+/// Symbology identifier from ISO/IEC 24778:2024 clause 16.4: `"]z0"` for an
+/// ordinary symbol, `"]z1"` when FNC1 is the first byte (GS1), and `"]z2"`
+/// when FNC1 follows a 1-letter or 2-digit AIM application indicator.
+/// Structured Append (which would add 6 to the modifier) is not decoded.
+pub fn DecodeResult::symbology_identifier(self : DecodeResult) -> String {
+  self.symbology
 }
 
 ///|
@@ -225,6 +235,14 @@ fn decode_mode_message(
   mirrored : Bool,
   inverted : Bool,
 ) -> (Int32, Int32) raise AztecError {
+  // Guard the mode-message ring coordinates before reading: compact needs at
+  // least a 15x15 (layer 1) and full a 19x19 (layer 1) matrix, so smaller odd
+  // inputs (e.g. 11x11 Runes or 13x13 squares) cannot index out of bounds.
+  if (if compact { m.size < 15 } else { m.size < 19 }) {
+    raise InvalidSymbolFormat(
+      "mode message: size \{m.size} is too small for a \{if compact { "compact" } else { "full" }} symbol",
+    )
+  }
   let bits = read_mode_bits(m, rot, compact, mirrored, inverted)
   let total_words = if compact { 7 } else { 10 }
   let data_words = if compact { 2 } else { 4 }
@@ -517,10 +535,55 @@ fn append_segment_text(
 }
 
 ///|
-/// High-level decode: bit stream -> (raw bytes, text, ECI values used).
+fn has_fnc1_at(fnc1_at : Array[Int32], pos : Int32) -> Bool {
+  let mut found = false
+  for i = 0; i < fnc1_at.length(); i = i + 1 {
+    if fnc1_at[i] == pos {
+      found = true
+    }
+  }
+  found
+}
+
+///|
+fn is_ascii_alpha(b : Byte) -> Bool {
+  let c = b.to_int()
+  (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+}
+
+///|
+fn is_ascii_digit(b : Byte) -> Bool {
+  let c = b.to_int()
+  c >= 48 && c <= 57
+}
+
+///|
+/// Symbol identifier modifier per ISO/IEC 24778:2024 clause 16.4: FNC1 as the
+/// first byte marks GS1 (`]z1`), FNC1 after one letter or two digits marks an
+/// AIM application indicator (`]z2`); anything else is plain `]z0`.
+fn symbology_identifier(bytes : Bytes, fnc1_at : Array[Int32]) -> String {
+  if has_fnc1_at(fnc1_at, 0) {
+    "]z1"
+  } else if bytes.length() > 1 &&
+    is_ascii_alpha(bytes[0]) &&
+    has_fnc1_at(fnc1_at, 1) {
+    "]z2"
+  } else if bytes.length() > 2 &&
+    is_ascii_digit(bytes[0]) &&
+    is_ascii_digit(bytes[1]) &&
+    has_fnc1_at(fnc1_at, 2) {
+    "]z2"
+  } else {
+    "]z0"
+  }
+}
+
+///|
+/// High-level decode: bit stream -> (raw bytes, text, ECI values used,
+/// symbology identifier).
 fn high_level_decode(
   bits : BitBuf,
-) -> (Bytes, String, Array[Int32]) raise AztecError {
+) -> (Bytes, String, Array[Int32], String) raise AztecError {
   let end = bits.length()
   let mut index = 0
   let mut latch = MODE_UPPER
@@ -529,6 +592,7 @@ fn high_level_decode(
   let current : Array[Byte] = []
   let mut current_eci = 3 // ISO-8859-1 default
   let eci_values : Array[Int32] = []
+  let fnc1_at : Array[Int32] = []
   let text = StringBuilder()
   while index < end {
     if shift == 6 {
@@ -597,6 +661,7 @@ fn high_level_decode(
         if n == 0 {
           // FNC1: ASCII 29 (group separator), emitted literally.
           all.push((29).to_byte())
+          fnc1_at.push(all.length() - 1)
           text.write_char((29).unsafe_to_char())
         } else if n == 7 {
           raise InvalidSymbolFormat("FLG(7) is reserved")
@@ -634,7 +699,8 @@ fn high_level_decode(
     }
   }
   append_segment_text(text, current, current_eci)
-  (Bytes::from_array(all), text.to_string(), eci_values)
+  let raw = Bytes::from_array(all)
+  (raw, text.to_string(), eci_values, symbology_identifier(raw, fnc1_at))
 }
 
 ///|
@@ -650,7 +716,7 @@ fn decode_oriented(
 ) -> DecodeResult raise AztecError {
   let raw = extract_raw_bits(m, rot, compact, layers, mirrored, inverted)
   let (bits, corrected) = correct_and_unstuff(raw, layers, words)
-  let (bytes, text, eci_values) = high_level_decode(bits)
+  let (bytes, text, eci_values, symbology) = high_level_decode(bits)
   {
     compact_mode: compact,
     layer_count: layers,
@@ -662,6 +728,7 @@ fn decode_oriented(
     eci_values,
     raw_bytes: bytes,
     decoded_text: text,
+    symbology,
   }
 }
 

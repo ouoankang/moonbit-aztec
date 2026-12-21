@@ -17,6 +17,9 @@ percentages) and checks:
                          decoding an inherent behaviour. Reflect our symbols
                          horizontally and check that our decoder reports
                          mirrored=true and that zxing-cpp also reads them.
+  E. symbology id      : our DecodeResult.symbology_identifier() (clause 16.4)
+                         is compared with zxing-cpp's symbology_identifier for
+                         every encoded corpus symbol.
 
 Dependencies (not needed at build time or by the library):
     pip install zxing-cpp numpy
@@ -245,15 +248,18 @@ def main():
     a_ok = b_ok = 0
     text_ok = text_eligible = 0
     mirror_ok = mirror_total = 0
+    sym_ok = sym_total = 0
 
     for case in cases:
         name = case["name"]
+        zx_sym = None
         # ---- A: ours -> zxing-cpp ------------------------------------------
         try:
             rows = our_encode_rows(case["spec"], case["extra"])
             img = rows_to_numpy(rows)
             res = zxingcpp.read_barcodes(img, is_pure=True)
             got = res[0].bytes if res else None
+            zx_sym = res[0].symbology_identifier if res else None
             if not res or got != case["expect_bytes"]:
                 failures.append(
                     "%s: zxing-cpp could not read our symbol (got %r, want %r)"
@@ -295,6 +301,21 @@ def main():
         except Exception as e:
             failures.append("%s: direction B crashed: %s" % (name, e))
             zrows = None
+
+        # ---- E: symbology identifier agreement with zxing-cpp -------------
+        if rows is not None:
+            sym_total += 1
+            try:
+                fields = our_decode(rows)
+                if zx_sym is not None and fields.get("symbology") == zx_sym:
+                    sym_ok += 1
+                else:
+                    failures.append(
+                        "%s: symbology %r != zxing-cpp %r"
+                        % (name, fields.get("symbology"), zx_sym)
+                    )
+            except Exception as e:
+                failures.append("%s: symbology check crashed: %s" % (name, e))
 
         # ---- C: module-for-module identity --------------------------------
         if (
@@ -343,6 +364,7 @@ def main():
     print("  C. bit-identical matrices (default options, text cases): %d/%d" % (ident, ident_eligible))
     print("     same symbol size                                   : %d/%d" % (same_size, ident_eligible))
     print("  D. mirrored matrices recognised by both readers       : %d/%d" % (mirror_ok, mirror_total))
+    print("  E. symbology identifier matches zxing-cpp             : %d/%d" % (sym_ok, sym_total))
     if failures:
         print("\nFAILURES (%d):" % len(failures))
         for f in failures:
@@ -356,6 +378,7 @@ def main():
         "bit_identical": {"ok": ident, "total": ident_eligible},
         "same_symbol_size": {"ok": same_size, "total": ident_eligible},
         "mirror_recognition": {"ok": mirror_ok, "total": mirror_total},
+        "symbology_identifier": {"ok": sym_ok, "total": sym_total},
         "failures": failures,
     }
     if args.report:

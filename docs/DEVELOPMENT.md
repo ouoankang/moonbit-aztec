@@ -16,8 +16,8 @@ moon info                             # 刷新 pkg.generated.mbti
 moon check --deny-warn                # 默认目标零警告
 moon check --target js --deny-warn    # CLI 目标零警告
 moon check --target all               # wasm / wasm-gc / js / native 类型检查
-moon test --target wasm               # 单元测试（25 条）
-moon test --target js                 # 同一组 25 条（CI 两个目标都跑）
+moon test --target wasm               # 单元测试（26 条）
+moon test --target js                 # 同一组 26 条（CI 两个目标都跑）
 python scripts/rs_reference.py --check  # RS 校验向量与测试钉住值一致
 moon test --target wasm --update      # 仅在有意变更快照时使用（本仓库当前无快照测试）
 ```

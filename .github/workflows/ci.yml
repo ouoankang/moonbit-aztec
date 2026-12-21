@@ -59,7 +59,7 @@ jobs:
           echo "$svg" | head -n 2 | tail -n 1 | grep -qxF '<rect width="19" height="19" fill="#ffffff"/>'
           # decode defaults to key=value output.
           kv=$(node "$JS" decode --ascii "$spec")
-          echo "$kv" | head -n 1 | grep -qxF 'ok=1 compact=true layers=1 words=9 corrected=0 rotated=0 mirrored=false inverted=false eci=default bytes_hex=48454c4c4f2d313233'
+          echo "$kv" | head -n 1 | grep -qxF 'ok=1 compact=true layers=1 words=9 corrected=0 rotated=0 mirrored=false inverted=false symbology=]z0 eci=default bytes_hex=48454c4c4f2d313233'
           echo "$kv" | tail -n 1 | grep -qxF 'text=HELLO-123'
           # Bad options fail with a clear message and a non-zero exit status.
           bad=$(node "$JS" encode text:HI --eci -1 || true)

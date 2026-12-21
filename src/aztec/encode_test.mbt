@@ -313,6 +313,7 @@ test "encode/GS1 mode emits FNC1 before the payload" {
   // FNC1 is reported as ASCII 29 (group separator) ahead of the data.
   assert_eq(decoded.bytes(), b"\x1d0101234567890128")
   assert_eq(decoded.text(), "\u{001d}0101234567890128")
+  assert_eq(decoded.symbology_identifier(), "]z1")
 }
 
 ///|
@@ -417,6 +418,25 @@ test "encode/enforces ISO minimum of 3 error-correction codewords" {
   assert_eq(fits.code_words(), 14)
   assert_eq(total_words_of(fits) - fits.code_words(), 3)
   assert_eq((try! @aztec.decode(fits.matrix())).text(), "A".repeat(16))
+  // Full 32-layer (151x151) remains reachable at ecc 0: 2200 bytes fit with
+  // far more than 3 check words and round-trip through the decoder.
+  let big : Array[Byte] = []
+  for i = 0; i < 2200; i = i + 1 {
+    big.push((i % 256).to_byte())
+  }
+  let big_bytes = Bytes::from_array(big)
+  let big_code = try! @aztec.encode_with(
+    big_bytes,
+    @aztec.EncodeOptions::new().min_ecc_percent(0).layers(32),
+  )
+  assert_false(big_code.compact())
+  assert_eq(big_code.layers(), 32)
+  assert_eq(big_code.size(), 151)
+  assert_true(total_words_of(big_code) - big_code.code_words() >= 3)
+  let big_back = try! @aztec.decode(big_code.matrix())
+  assert_eq(big_back.bytes(), big_bytes)
+  assert_eq(big_back.layers(), 32)
+  assert_eq(big_back.compact(), false)
   // Auto sizing keeps at least 3 check words across the whole percentage
   // range, including the standard's 5..95 bounds.
   let pcts : Array[Int32] = [0, 5, 23, 33, 50, 95, 99]

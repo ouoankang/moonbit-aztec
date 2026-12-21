@@ -6,8 +6,8 @@ MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024）二维条码编解�
 - **解码**：矩阵级（sans-IO）解码——从模块矩阵读模式消息、自动尝试 4 个 90° 旋转 × 水平镜像 × 正常/反色极性（ISO/IEC 24778:2024 固有行为）、抽取层比特、RS 纠错、去填充、高层解码（含 ECI 与 FNC1），返回字节、文本、纠错数量、镜像/反色标志与符号元数据。
 - **标准版本与可选特性**：目标标准为 **ISO/IEC 24778:2024（第二版）**；标准 4.2 列出的固有行为——反射率反转、镜像图像、方向无关、compact/full 自动区分——全部实现。可选特性中，ECI / FNC1 已实现；Structured Append、Reader Initialization Symbols、Aztec Runes（Annex A）不在本期交付。逐项覆盖见下文「目标标准与交付范围」。
 
-> 状态：0.2.1（2026 十二月黑客松「新生态项目建设」申报项目）。
-> 25 项单元测试全部通过。与 zxing-cpp 3.2.2 的 28 条语料双向对拍：**我方编码 → zxing-cpp 读回 28/28，zxing-cpp 编码 → 我方解码 28/28**；其中 7 条矩阵与 zxing-cpp 逐模块一致，15 条符号尺寸一致，其余为等价但不同（多为更短）的模式选择；镜像矩阵识别双方 2/2。口径与复现命令见 [docs/CONFORMANCE.md](docs/CONFORMANCE.md)。
+> 状态：0.2.2（2026 十二月黑客松「新生态项目建设」申报项目）。
+> 26 项单元测试全部通过。与 zxing-cpp 3.2.2 的 28 条语料双向对拍：**我方编码 → zxing-cpp 读回 28/28，zxing-cpp 编码 → 我方解码 28/28**；其中 7 条矩阵与 zxing-cpp 逐模块一致，15 条符号尺寸一致，其余为等价但不同（多为更短）的模式选择；镜像矩阵识别双方 2/2；符号标识符（16.4）与 zxing-cpp 28/28 一致。口径与复现命令见 [docs/CONFORMANCE.md](docs/CONFORMANCE.md)。
 
 ## 目标标准与交付范围
 
@@ -26,7 +26,7 @@ MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024）二维条码编解�
 | 14.4.4–14.6 方向/镜像判定、模式消息、数据层与数据字解释（矩阵层） | ✅ | 4 旋转 × 2 镜像 × 2 极性、compact/full 双假设、RS 纠错、去填充、高层解码 |
 | 14.2–14.3 候选发现、bullseye 图像处理、模块中心采样 | ❌ | 属于图像前端，非本库范围 |
 | 13.1 人可读文本、15 符号质量评定 | ❌ | 非本库范围 |
-| 16 传输数据 | ⚠️ 部分 | 返回原始字节、文本、ECI 列表、FNC1→0x1D；不生成 `]z` 符号标识符字符串 |
+| 16 传输数据 | ⚠️ 部分 | 返回原始字节（FNC1 保留为 0x1D）、文本、ECI 列表；`symbology_identifier()` 给出 `]z0` / `]z1` / `]z2`（16.4）；不按 AIM 协议剥离字节流中的 FNC1，未实现 Structured Append 的 +6 修饰符 |
 
 ## 快速开始
 
@@ -43,6 +43,7 @@ println(code.matrix().to_ascii(2))   // 带 2 模块静区的 ASCII 矩阵
 let decoded = try! @aztec.decode(code.matrix())
 println(decoded.text())               // "HELLO-123"
 println(decoded.corrected_errors())   // 0
+println(decoded.symbology_identifier()) // "]z0"（GS1 为 "]z1"，AIM 为 "]z2"）
 ```
 
 带选项编码（`@utf8` 来自 `moonbitlang/core/encoding/utf8`）：
@@ -87,7 +88,7 @@ $ moon run --target js cmd/main -- info text:"Hello World! 123 #?"
 compact=true layers=2 words=20 size=19 ecc=33
 
 $ moon run --target js cmd/main -- decode --ascii "$(... encode ... --format text | paste -sd ';')"
-ok=1 compact=true layers=2 words=20 corrected=0 rotated=0 mirrored=false inverted=false eci=default bytes_hex=48656c6c6f20576f726c64212031323320233f
+ok=1 compact=true layers=2 words=20 corrected=0 rotated=0 mirrored=false inverted=false symbology=]z0 eci=default bytes_hex=48656c6c6f20576f726c64212031323320233f
 text=Hello World! 123 #?
 ```
 
@@ -101,6 +102,7 @@ CLI 支持 `encode` / `decode` / `info`，载荷 `text:<字符串>`、`hex:<十�
 | BINARY 运行段 | ✅ | 1–31 / 32–62 / >62 字节三种长度头；编码器与解码器均覆盖 |
 | ECI 指示符（FLG(n)） | ⚠️ 部分 | 编码器在载荷前写 ECI（0..999999）；解码器识别流中任意位置任意合法 ECI；字符集转换仅默认/1/3/26，其余见「边界」 |
 | FNC1 / GS1 | ✅ | `EncodeOptions::gs1()` 在载荷前写 FNC1；解码器识别任意位置的 FLG(0) 并记为字节 0x1D |
+| 符号标识符（16.4） | ✅ | `symbology_identifier()`：`]z0` 默认、`]z1` 首字节 FNC1（GS1）、`]z2` 1 字母/2 数字 AIM 指示符后的 FNC1；与 zxing-cpp 28/28 一致 |
 | 选层 | ✅ | 自动按 compact 1–4 → full 4–32 阶梯；也可强制 `--layers` |
 | 数据码字宽度 | ✅ | 6 / 8 / 10 / 12 位（层数 1–2、3–8、9–22、23–32），GF(64)…GF(4096) |
 | 模式消息 | ✅ | GF(16) RS：compact 28 位（7 字，5 校验）、full 40 位（10 字，6 校验） |
@@ -126,8 +128,8 @@ CLI 支持 `encode` / `decode` / `info`，载荷 `text:<字符串>`、`hex:<十�
 ```text
 $ moon check --deny-warn          # 0 errors / 0 warnings
 $ moon check --target all         # wasm, wasm-gc, js, native 四目标类型检查通过
-$ moon test --target wasm         # Total tests: 25, passed: 25, failed: 0
-$ moon test --target js           # 同样 25/25（CI 两个目标都跑）
+$ moon test --target wasm         # Total tests: 26, passed: 26, failed: 0
+$ moon test --target js           # 同样 26/26（CI 两个目标都跑）
 $ python scripts/rs_reference.py --check   # 第二实现（Python）的 RS 校验向量与测试钉住值一致
 $ python scripts/verify_zxing.py  # 与 zxing-cpp 的双向对拍（需 zxing-cpp、numpy）
 ```
@@ -135,9 +137,10 @@ $ python scripts/verify_zxing.py  # 与 zxing-cpp 的双向对拍（需 zxing-cp
 `moon test` 覆盖：
 
 1. **RS（白盒）**：五套字段的校验字节对照仓库内另一语言的参考实现 `scripts/rs_reference.py`（同作者编写的第二实现，用于防止实现与自己的测试互相拟合；它不是第三方独立实现，外部独立证据来自下文的 zxing-cpp 双向对拍与黄金矩阵逐模块一致。CI 用 `--check` 核对测试里钉住的数值与该脚本输出一致）；在 `floor(ec/2)` 以内逐级注入 0…t 个符号错误并精确还原；超出半径的破坏被拒绝。
-2. **编码**：两条 15×15 / 19×19 黄金矩阵（与 zxing-cpp 逐模块一致）；full 9 层（53×53，10 位码字）与 full 23 层（113×113，12 位码字）指纹；14 组自动选层断言；强制 compact -1…-4、full 1 与 23；空载荷/超限/非法层数/非法 ECC/非法 ECI（含负值）的拒绝；校验码字至少 3 个（4.1 e，含 ecc 0 边界与强制层数）；全模式文本与特殊字符对（`\r\n`、`. `、`, `、`: `、控制字符、DEL）；0x00–0xFF 二进制往返；ECI 26 / ECI 3；GS1（FNC1 → 0x1D）；ECC 0%–70% 往返。
-3. **解码（黑盒）**：黄金矩阵元数据与文本；四个旋转逐一可解且 `rotations()`、`mirrored()`、`inverted()` 正确；水平镜像 × 四个旋转（先镜像后旋转、先旋转后镜像两种次序）全部识别为 `mirrored() == true`；逐位反色及其 90° 旋转、镜像组合全部识别为 `inverted() == true`；翻转载荷模块后 `corrected_errors()` 计数正确（两角 1 次、四角 3 次）；全暗矩阵、偶数尺寸、破坏模式消息环的矩阵被拒绝；`Matrix` 的 ASCII 解析/边界/越界错误。
+2. **编码**：两条 15×15 / 19×19 黄金矩阵（与 zxing-cpp 逐模块一致）；full 9 层（53×53，10 位码字）与 full 23 层（113×113，12 位码字）指纹；14 组自动选层断言；强制 compact -1…-4、full 1 与 23；空载荷/超限/非法层数/非法 ECC/非法 ECI（含负值）的拒绝；校验码字至少 3 个（4.1 e，含 ecc 0 边界与强制层数）；2200 字节 full 32 层（151×151）编码/解码往返；全模式文本与特殊字符对（`\r\n`、`. `、`, `、`: `、控制字符、DEL）；0x00–0xFF 二进制往返；ECI 26 / ECI 3；GS1（FNC1 → 0x1D）；ECC 0%–70% 往返。
+3. **解码（黑盒）**：黄金矩阵元数据与文本（含 `symbology_identifier() == "]z0"`）；四个旋转逐一可解且 `rotations()`、`mirrored()`、`inverted()` 正确；水平镜像 × 四个旋转（两种次序）；**全部 16 种方向组合**（2 极性 × 2 镜像 × 4 旋转）逐一断言文本与标志；翻转载荷模块后 `corrected_errors()` 计数正确（两角 1 次、四角 3 次）；全暗矩阵、偶数尺寸、破坏模式消息环、11×11（Rune 尺寸）与 13×13 过小奇数矩阵被拒绝（不 panic）；`Matrix` 的 ASCII 解析/边界/越界错误。
 4. **渲染**：`to_svg` 的属性引号、静区偏移与几何（2×2 精确字符串断言 + 15×15 实际符号头部属性），`to_ascii` 的静区行数与前后缀。
+5. **白盒（`decode_wbtest.mbt`）**：16.4 符号标识符修饰符规则（`]z0` / `]z1` / `]z2`、非指示符位置的 FNC1 不改修饰符、首字节 FNC1 优先）。
 
 `scripts/verify_zxing.py` 的结果（zxing-cpp 3.2.2）：
 
@@ -149,8 +152,9 @@ $ python scripts/verify_zxing.py  # 与 zxing-cpp 的双向对拍（需 zxing-cp
 | C. 默认参数下矩阵逐模块一致 | 7 / 18 |
 | 同符号尺寸 | 15 / 18 |
 | D. 我方水平镜像矩阵 → 我方 `decode` 识别（`mirrored=true`）且 zxing-cpp 读回一致 | **2 / 2** |
+| E. 我方 `symbology_identifier()` 与 zxing-cpp 读回值一致（16.4） | **28 / 28** |
 
-语料包含 ASCII（含单字符、URL、JSON、标点、CRLF、控制字符、6–520 字节随机）、UTF-8（中文、emoji、混合）、原始二进制（含全 0x00–0xFF）、GS1 AI(01)、`--ecc 0/10/50`、`--layers -2/4/23`；D 组另取 2 条符号做水平镜像后双向确认。JSON 报告存于 [docs/zxing_report.json](docs/zxing_report.json)。
+语料包含 ASCII（含单字符、URL、JSON、标点、CRLF、控制字符、6–520 字节随机）、UTF-8（中文、emoji、混合）、原始二进制（含全 0x00–0xFF）、GS1 AI(01)、`--ecc 0/10/50`、`--layers -2/4/23`；D 组另取 2 条符号做水平镜像后双向确认；E 组对 28 条符号逐一比较符号标识符（`]z0` 27 条、`]z1` 1 条 GS1）。JSON 报告存于 [docs/zxing_report.json](docs/zxing_report.json)。
 
 ## 项目结构
 

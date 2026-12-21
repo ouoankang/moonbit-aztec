@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.2 — 2026-12-21
+
+- **新增符号标识符**（ISO/IEC 24778:2024 16.4）：`DecodeResult::symbology_identifier()`
+  返回 `]z0`（默认）、`]z1`（首字节 FNC1，GS1）、`]z2`（1 字母或 2 数字 AIM 应用
+  指示符之后的 FNC1）；CLI kv 输出增加 `symbology=`；`verify_zxing.py` 新增 E 组，
+  28 条语料与 zxing-cpp 读回值 28/28 一致。
+- **修复边界崩溃**：11×11（Rune 尺寸）与 13×13 这类过小奇数矩阵在 full 模式消息环
+  读取时会越界 panic；`decode_mode_message` 现在先检查最小尺寸（compact 15、full 19），
+  以 `InvalidSymbolFormat` 拒绝；测试覆盖 11×11、13×13、14×14 与全暗矩阵。
+- 测试 25 → 26：新增 `decode_wbtest.mbt`（16.4 修饰符白盒规则）；原有测试扩展为
+  全部 16 种方向组合（2 极性 × 2 镜像 × 4 旋转）与 2200 字节 full 32 层（151×151）
+  边界往返。
+
 ## 0.2.1 — 2026-12-21
 
 - **编码器强制最少 3 个校验码字**（ISO/IEC 24778:2024 4.1 e）：`min_ecc_percent(0)`
