@@ -6,8 +6,8 @@ MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024）二维条码编解�
 - **解码**：矩阵级（sans-IO）解码——从模块矩阵读模式消息、自动尝试 4 个 90° 旋转 × 水平镜像 × 正常/反色极性（ISO/IEC 24778:2024 固有行为）、抽取层比特、RS 纠错、去填充、高层解码（含 ECI 与 FNC1），返回字节、文本、纠错数量、镜像/反色标志与符号元数据。
 - **标准版本与可选特性**：目标标准为 **ISO/IEC 24778:2024（第二版）**；标准 4.2 列出的固有行为——反射率反转、镜像图像、方向无关、compact/full 自动区分——全部实现。可选特性中，ECI / FNC1 已实现；Structured Append、Reader Initialization Symbols、Aztec Runes（Annex A）不在本期交付。逐项覆盖见下文「目标标准与交付范围」。
 
-> 状态：0.2.0（2026 十二月黑客松「新生态项目建设」申报项目）。
-> 24 项单元测试全部通过。与 zxing-cpp 3.2.2 的 28 条语料双向对拍：**我方编码 → zxing-cpp 读回 28/28，zxing-cpp 编码 → 我方解码 28/28**；其中 7 条矩阵与 zxing-cpp 逐模块一致，15 条符号尺寸一致，其余为等价但不同（多为更短）的模式选择；镜像矩阵识别双方 2/2。口径与复现命令见 [docs/CONFORMANCE.md](docs/CONFORMANCE.md)。
+> 状态：0.2.1（2026 十二月黑客松「新生态项目建设」申报项目）。
+> 25 项单元测试全部通过。与 zxing-cpp 3.2.2 的 28 条语料双向对拍：**我方编码 → zxing-cpp 读回 28/28，zxing-cpp 编码 → 我方解码 28/28**；其中 7 条矩阵与 zxing-cpp 逐模块一致，15 条符号尺寸一致，其余为等价但不同（多为更短）的模式选择；镜像矩阵识别双方 2/2。口径与复现命令见 [docs/CONFORMANCE.md](docs/CONFORMANCE.md)。
 
 ## 目标标准与交付范围
 
@@ -16,9 +16,10 @@ MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024）二维条码编解�
 | ISO/IEC 24778:2024 条款 / 行为 | 状态 | 说明 |
 | --- | --- | --- |
 | 4.1 基本特性，5–7 符号结构与编解码 | ✅ | 全部 8 位值、FNC1、ECI、compact 1–4 / full 1–32、模式消息、数据层、参考网格、RS 纠错 |
+| 4.1 e) 纠错可选 5–95%，最少 3 个校验码字 | ✅ | 选项接受 0..99（标准 5–95% 的超集，默认 33）；编码器强制校验码字数 ≥ 3，装不下时自动升层或拒绝 |
 | 4.2 a) 反射率反转（固有，Inherent） | ✅ | `decode` 自动尝试正常与逐位反色两种极性，`inverted()` 报告是否反色 |
 | 4.2 b) 镜像图像（固有，Inherent） | ✅ | `decode` 自动尝试原图与水平镜像 × 4 个 90° 旋转，`mirrored()` 报告是否镜像 |
-| 4.2 c) ECI（可选） | ✅ | 编解码 ECI 0..999999；文本转换只对默认 / 1 / 3 / 26 做字符集解释，其余保留原始字节（见「边界」） |
+| 4.2 c) ECI（可选） | ⚠️ 部分 | 编解码 ECI 0..999999 设计符（编码器写在载荷前，解码器支持流中任意位置）；文本转换只对默认 / 1 / 3 / 26 做字符集解释，其余保留原始字节（见「边界」） |
 | 4.2 d) Structured Append（可选） | ❌ | 未实现，不在本期交付 |
 | 4.2 e) Reader Initialization Symbols（可选） | ❌ | 未实现，不在本期交付 |
 | 4.2 f) Aztec Runes（可选，Annex A） | ❌ | 未实现，不在本期交付 |
@@ -98,13 +99,13 @@ CLI 支持 `encode` / `decode` / `info`，载荷 `text:<字符串>`、`hex:<十�
 | --- | --- | --- |
 | 高层模式 UPPER / LOWER / DIGIT / MIXED / PUNCT | ✅ | 与 ZXing 相同的锁存/切换代价表与成对 PUNCT 码（CR LF、`. `、`, `、`: `） |
 | BINARY 运行段 | ✅ | 1–31 / 32–62 / >62 字节三种长度头；编码器与解码器均覆盖 |
-| ECI 指示符（FLG(n)） | ✅ | 编码器写 ECI（0..999999）；解码器识别任意合法 ECI，文本转换见「边界」 |
-| FNC1 / GS1 | ✅ | `EncodeOptions::gs1()`；解码把 FNC1 记为字节 0x1D |
+| ECI 指示符（FLG(n)） | ⚠️ 部分 | 编码器在载荷前写 ECI（0..999999）；解码器识别流中任意位置任意合法 ECI；字符集转换仅默认/1/3/26，其余见「边界」 |
+| FNC1 / GS1 | ✅ | `EncodeOptions::gs1()` 在载荷前写 FNC1；解码器识别任意位置的 FLG(0) 并记为字节 0x1D |
 | 选层 | ✅ | 自动按 compact 1–4 → full 4–32 阶梯；也可强制 `--layers` |
 | 数据码字宽度 | ✅ | 6 / 8 / 10 / 12 位（层数 1–2、3–8、9–22、23–32），GF(64)…GF(4096) |
 | 模式消息 | ✅ | GF(16) RS：compact 28 位（7 字，5 校验）、full 40 位（10 字，6 校验） |
 | 位填充 / 去填充 | ✅ | 全 0 / 全 1 码字的剪切与还原 |
-| RS 纠错 | ✅ | Berlekamp-Massey + Chien + Forney，唯一译码半径内逐符号恢复 |
+| RS 纠错 | ✅ | Berlekamp-Massey + Chien + Forney，唯一译码半径内逐符号恢复；校验码字数恒 ≥ 3（4.1 e） |
 | 旋转 / 镜像 / 反色容错（4.2 a,b） | ✅ | 4 个 90° 旋转 × 水平镜像 × 正常/反色共 16 种方向假设 × compact/full；`rotations()`、`mirrored()`、`inverted()` 报告实际命中的变换 |
 | 矩阵输出 | ✅ | `to_ascii(border)`、`to_svg(scale, quiet_zone)` |
 | 图像识别（定位/二值化/透视） | ❌ | sans-IO 边界：调用方负责采样成方阵；矩阵层内的旋转/镜像/反色已覆盖 |
@@ -114,7 +115,7 @@ CLI 支持 `encode` / `decode` / `info`，载荷 `text:<字符串>`、`hex:<十�
 ## 边界与诚实说明
 
 - **解码输入是矩阵，不是图片。** 没有 bullseye 检测、旋转角估计、透视校正或光照二值化；这些属于图像管线，不在本库范围。矩阵层内自动处理整 90° 旋转、水平镜像与逐位反色（ISO/IEC 24778:2024 4.2 a/b 固有行为），不处理任意角度、透视或非均匀光照。
-- **ECI 文本转换**：默认（无 ECI）、ECI 1 与 ECI 3 按 ISO-8859-1 解码，ECI 26 按 UTF-8（lossy）；**其余 ECI 值不做字符集转码**，`text()` 统一回退为逐字节 Latin-1（对于 ECI 27/170 的纯 ASCII 载荷，结果与 ASCII 相同），`bytes()` 始终是原始载荷字节，`eci_values()` / `eci_summary()` 给出实际看到的 ECI。编码器也不做字符集转换，只编码调用者提供的字节。
+- **ECI 文本转换**：默认（无 ECI）、ECI 1 与 ECI 3 按 ISO-8859-1 解码，ECI 26 按 UTF-8（lossy）；**其余 ECI 值不做字符集转码**，`text()` 统一回退为逐字节 Latin-1（对于 ECI 27/170 的纯 ASCII 载荷，结果与 ASCII 相同），`bytes()` 始终是原始载荷字节，`eci_values()` / `eci_summary()` 给出实际看到的 ECI。编码器不做字符集转换，只编码调用者提供的字节；编码器的 ECI / FNC1 只写在载荷开头（`.eci()` / `.gs1()`），解码器支持流中任意位置的 FLG(n)。
 - **`encode_text` 的约定**：UTF-8 编码；载荷含任意 ≥ 0x80 的字节时自动加 ECI 26，纯 ASCII 不加。若需要别的策略请直接用 `encode_with(bytes, opts)`。
 - **原样输出、不做平台特殊化**：`Matrix::to_ascii` / `to_svg` 用 `#`/`.` 或黑色路径；渲染尺寸与静区由参数决定。
 - **与 zxing-cpp 的矩阵一致性是部分性的**：默认参数下的 18 条文本语料中 7 条逐模块一致、15 条尺寸一致；其余差异来自 DP 在等价代价下选择不同（或更短）的模式序列，双方互相可解。不要把「逐位一致」当成普遍承诺。
@@ -125,8 +126,8 @@ CLI 支持 `encode` / `decode` / `info`，载荷 `text:<字符串>`、`hex:<十�
 ```text
 $ moon check --deny-warn          # 0 errors / 0 warnings
 $ moon check --target all         # wasm, wasm-gc, js, native 四目标类型检查通过
-$ moon test --target wasm         # Total tests: 24, passed: 24, failed: 0
-$ moon test --target js           # 同样 24/24（CI 两个目标都跑）
+$ moon test --target wasm         # Total tests: 25, passed: 25, failed: 0
+$ moon test --target js           # 同样 25/25（CI 两个目标都跑）
 $ python scripts/rs_reference.py --check   # 第二实现（Python）的 RS 校验向量与测试钉住值一致
 $ python scripts/verify_zxing.py  # 与 zxing-cpp 的双向对拍（需 zxing-cpp、numpy）
 ```
@@ -134,7 +135,7 @@ $ python scripts/verify_zxing.py  # 与 zxing-cpp 的双向对拍（需 zxing-cp
 `moon test` 覆盖：
 
 1. **RS（白盒）**：五套字段的校验字节对照仓库内另一语言的参考实现 `scripts/rs_reference.py`（同作者编写的第二实现，用于防止实现与自己的测试互相拟合；它不是第三方独立实现，外部独立证据来自下文的 zxing-cpp 双向对拍与黄金矩阵逐模块一致。CI 用 `--check` 核对测试里钉住的数值与该脚本输出一致）；在 `floor(ec/2)` 以内逐级注入 0…t 个符号错误并精确还原；超出半径的破坏被拒绝。
-2. **编码**：两条 15×15 / 19×19 黄金矩阵（与 zxing-cpp 逐模块一致）；full 9 层（53×53，10 位码字）与 full 23 层（113×113，12 位码字）指纹；14 组自动选层断言；强制 compact -1…-4、full 1 与 23；空载荷/超限/非法层数/非法 ECC/非法 ECI（含负值）的拒绝；全模式文本与特殊字符对（`\r\n`、`. `、`, `、`: `、控制字符、DEL）；0x00–0xFF 二进制往返；ECI 26 / ECI 3；GS1（FNC1 → 0x1D）；ECC 0%–70% 往返。
+2. **编码**：两条 15×15 / 19×19 黄金矩阵（与 zxing-cpp 逐模块一致）；full 9 层（53×53，10 位码字）与 full 23 层（113×113，12 位码字）指纹；14 组自动选层断言；强制 compact -1…-4、full 1 与 23；空载荷/超限/非法层数/非法 ECC/非法 ECI（含负值）的拒绝；校验码字至少 3 个（4.1 e，含 ecc 0 边界与强制层数）；全模式文本与特殊字符对（`\r\n`、`. `、`, `、`: `、控制字符、DEL）；0x00–0xFF 二进制往返；ECI 26 / ECI 3；GS1（FNC1 → 0x1D）；ECC 0%–70% 往返。
 3. **解码（黑盒）**：黄金矩阵元数据与文本；四个旋转逐一可解且 `rotations()`、`mirrored()`、`inverted()` 正确；水平镜像 × 四个旋转（先镜像后旋转、先旋转后镜像两种次序）全部识别为 `mirrored() == true`；逐位反色及其 90° 旋转、镜像组合全部识别为 `inverted() == true`；翻转载荷模块后 `corrected_errors()` 计数正确（两角 1 次、四角 3 次）；全暗矩阵、偶数尺寸、破坏模式消息环的矩阵被拒绝；`Matrix` 的 ASCII 解析/边界/越界错误。
 4. **渲染**：`to_svg` 的属性引号、静区偏移与几何（2×2 精确字符串断言 + 15×15 实际符号头部属性），`to_ascii` 的静区行数与前后缀。
 

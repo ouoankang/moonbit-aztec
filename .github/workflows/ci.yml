@@ -22,6 +22,9 @@ jobs:
       - name: Toolchain versions
         run: moon version --all
 
+      - name: Formatting
+        run: moon fmt --check
+
       - name: Type check every target
         # No --deny-warn here: the runner installs the current toolchain, which
         # adds deprecation warnings over time. The warning count is still

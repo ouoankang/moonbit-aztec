@@ -370,3 +370,73 @@ test "render/to_svg quotes attributes and places modules at the quiet-zone offse
   )
   assert_true(svg.has_suffix("\"/>\n</svg>"))
 }
+
+///|
+fn total_words_of(code : @aztec.AztecCode) -> Int32 {
+  let layers = code.layers()
+  let total_bits = if code.compact() {
+    (88 + 16 * layers) * layers
+  } else {
+    (112 + 16 * layers) * layers
+  }
+  let word_size = if layers <= 2 {
+    6
+  } else if layers <= 8 {
+    8
+  } else if layers <= 22 {
+    10
+  } else {
+    12
+  }
+  total_bits / word_size
+}
+
+///|
+test "encode/enforces ISO minimum of 3 error-correction codewords" {
+  // Compact-1 with ecc 0 used to accept 17 bytes with only 2 check words;
+  // ISO/IEC 24778:2024 4.1 e) requires at least 3 check codewords.
+  let mut forced_rejected = false
+  try
+    @aztec.encode_with(
+      @utf8.encode("A".repeat(17)),
+      @aztec.EncodeOptions::new().min_ecc_percent(0).layers(-1),
+    )
+  catch {
+    _ => forced_rejected = true
+  } noraise {
+    _ => ()
+  }
+  assert_true(forced_rejected)
+  // 16 bytes still fit compact-1 at ecc 0 and carry exactly 3 check words.
+  let fits = try! @aztec.encode_with(
+    @utf8.encode("A".repeat(16)),
+    @aztec.EncodeOptions::new().min_ecc_percent(0).layers(-1),
+  )
+  assert_true(fits.compact())
+  assert_eq(fits.layers(), 1)
+  assert_eq(fits.code_words(), 14)
+  assert_eq(total_words_of(fits) - fits.code_words(), 3)
+  assert_eq((try! @aztec.decode(fits.matrix())).text(), "A".repeat(16))
+  // Auto sizing keeps at least 3 check words across the whole percentage
+  // range, including the standard's 5..95 bounds.
+  let pcts : Array[Int32] = [0, 5, 23, 33, 50, 95, 99]
+  for pi = 0; pi < pcts.length(); pi = pi + 1 {
+    let pct = pcts[pi]
+    for n = 1; n <= 40; n = n + 5 {
+      let text = "A".repeat(n)
+      let code = try! @aztec.encode_with(
+        @utf8.encode(text),
+        @aztec.EncodeOptions::new().min_ecc_percent(pct),
+      )
+      assert_true(
+        total_words_of(code) - code.code_words() >= 3,
+        msg="pct=\{pct} n=\{n}",
+      )
+      assert_eq(
+        (try! @aztec.decode(code.matrix())).text(),
+        text,
+        msg="pct=\{pct} n=\{n}",
+      )
+    }
+  }
+}

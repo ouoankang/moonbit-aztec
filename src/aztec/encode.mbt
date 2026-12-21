@@ -337,6 +337,11 @@ pub fn encode_with(
     if stuffed.length() + ecc_bits > usable {
       raise DataTooLarge(total_size_bits)
     }
+    // ISO/IEC 24778:2024 4.1 e): error correction has a minimum of 3
+    // check codewords, even when a small percentage is requested.
+    if stuffed.length() / word_size + 3 > total_bits / word_size {
+      raise DataTooLarge(total_size_bits)
+    }
     if compact && stuffed.length() > word_size * 64 {
       raise DataTooLarge(total_size_bits)
     }
@@ -362,7 +367,8 @@ pub fn encode_with(
         i = i + 1
         continue
       }
-      if stuffed.length() + ecc_bits <= usable {
+      if stuffed.length() + ecc_bits <= usable &&
+        stuffed.length() / word_size + 3 <= total_bits / word_size {
         break
       }
       i = i + 1
