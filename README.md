@@ -40,11 +40,15 @@ moon add ouoankang/moonbit-aztec
 # 或锁定版本：moon add ouoankang/moonbit-aztec@0.2.3
 ```
 
-`moon add` 会把 `"ouoankang/moonbit-aztec"` 写入模块根目录 `moon.mod` 的 `import { ... }`。随后在**使用它的那个包目录**的 `moon.pkg` 中导入库包（默认别名即路径末段 `aztec`）：
+`moon add` 会把 `"ouoankang/moonbit-aztec@0.2.3"`（带解析到的版本号）写入模块根目录 `moon.mod` 的 `import { ... }`。随后在**使用它的那个包目录**的 `moon.pkg` 中导入库包（默认别名即路径末段 `aztec`）。注意 `moon new` 模板 `cmd/main/moon.pkg` 里预置的 `import {` 是注释掉的，需要写成未注释的块并保留原有的 `pkgtype`：
 
 ```moonbit
-// 在 main.mbt 所在目录的 moon.pkg 中加入：
-// import { "ouoankang/moonbit-aztec/src/aztec" }
+// cmd/main/moon.pkg（保留原有的 pkgtype(kind: "executable")）：
+import {
+  "ouoankang/moonbit-aztec/src/aztec",
+}
+
+pkgtype(kind: "executable")
 ```
 
 对应的完整 `main.mbt` 示例（可直接粘贴运行）：
@@ -66,13 +70,16 @@ fn main {
 
 带选项编码（`@utf8` 来自 `moonbitlang/core/encoding/utf8`，需在包的 `moon.pkg` 中导入）：
 
+需在 `moon.pkg` 的 `import` 中加入 `"moonbitlang/core/encoding/utf8"`。选项方法挂在 `EncodeOptions` 上，配好后传给 `encode_with`：
+
 ```moonbit
 let bytes = @utf8.encode("The quick brown fox")
-let code = try! @aztec.encode_with(bytes, @aztec.EncodeOptions::new())
+let opts = @aztec.EncodeOptions::new()
   .min_ecc_percent(50)   // 最小纠错百分比（标准 5..95 可选；API 兼容 0..99），默认 33
   .layers(-2)            // -1..-4 强制 compact，1..32 强制 full，0 自动
   .eci(26)               // 在载荷前写 ECI 指示符（此处为 UTF-8；取值 0..999999）
-// 或 .gs1() 以 FNC1 开头（GS1 应用标识符数据）
+// 如需 GS1 应用标识符数据，改为链式 .gs1()（以 FNC1 开头）
+let code = try! @aztec.encode_with(bytes, opts)
 
 // 原始字节（不自动加 ECI）：
 let raw = try! @aztec.encode(b"\x00\x01\x02\xff")
