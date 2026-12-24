@@ -70,11 +70,18 @@ pub fn Matrix::same(self : Matrix, other : Matrix) -> Bool {
 
 ///|
 /// Renders the matrix as `#` (dark) and `.` (light) rows, optionally surrounded
-/// by a quiet zone of `border` modules (a negative border is treated as 0).
-/// The result has no trailing newline.
+/// by a quiet zone of `border` modules. `border` is clamped to `0..1024` so a
+/// negative value becomes 0 and an extreme value cannot overflow `Int32` when
+/// computing the output dimensions. The result has no trailing newline.
 pub fn Matrix::to_ascii(self : Matrix, border : Int32) -> String {
   let buf = StringBuilder()
-  let border = if border < 0 { 0 } else { border }
+  let border = if border < 0 {
+    0
+  } else if border > 1024 {
+    1024
+  } else {
+    border
+  }
   let total = self.size + 2 * border
   for ry = 0; ry < total; ry = ry + 1 {
     for rx = 0; rx < total; rx = rx + 1 {
@@ -95,17 +102,25 @@ pub fn Matrix::to_ascii(self : Matrix, border : Int32) -> String {
 }
 
 ///|
-/// Parses `#`/`1`/`X` as dark and `.`/`0`/space as light, one row per line.
-/// Leading and trailing blank lines are ignored; every remaining row must
-/// have the same width and the result must be square.
+/// Parses `#`/`1`/`X`/`x` as dark and `.`/`0` as light, one row per line.
+/// Blank lines (and CRLF line endings) are ignored; leading and trailing
+/// spaces inside a non-empty row are NOT stripped, because stripping them
+/// would shift modules. Every non-empty row must have `n` characters, contain
+/// only the six supported symbols, and the row count `n` must equal the width
+/// (square matrix). Anything else raises `InvalidSymbolFormat` — including
+/// non-ASCII characters and stray spaces — rather than panicking.
 pub fn Matrix::from_ascii(text : String) -> Matrix raise AztecError {
-  let rows : Array[String] = []
+  let rows : Array[Array[Char]] = []
   for raw in text.split("\n") {
-    let line = raw.trim().to_owned()
+    let line = if raw.has_suffix("\r") {
+      raw[:raw.length() - 1].to_owned()
+    } else {
+      raw.to_owned()
+    }
     if line.length() == 0 {
       continue
     }
-    rows.push(line)
+    rows.push(line.to_array())
   }
   let n = rows.length()
   if n == 0 {
@@ -120,11 +135,15 @@ pub fn Matrix::from_ascii(text : String) -> Matrix raise AztecError {
   }
   let m = Matrix::new(n)
   for y = 0; y < n; y = y + 1 {
-    let row = rows[y].to_array()
+    let row = rows[y]
     for x = 0; x < n; x = x + 1 {
       let c = row[x]
       if c == '#' || c == '1' || c == 'X' || c == 'x' {
         m.set(x, y)
+      } else if c != '.' && c != '0' {
+        raise InvalidSymbolFormat(
+          "row \{y} column \{x} has unsupported character '\{c}' (expected #, 1, X, x, . or 0)",
+        )
       }
     }
   }

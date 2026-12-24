@@ -29,5 +29,13 @@
     "ok": 28,
     "total": 28
   },
+  "inverted_recognition": {
+    "ok": 28,
+    "total": 28
+  },
+  "capacity_boundary": {
+    "ok": 2,
+    "total": 2
+  },
   "failures": []
 }

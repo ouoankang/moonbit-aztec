@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.2.3 — 2026-12-24
+
+- **修复 `Matrix::from_ascii` 边界与输入契约**：
+  - 此前代理对字符（如 emoji）使 `String::length()`（UTF-16 码元数）大于 `to_array()`
+    码点数，在行宽检查通过后在 `row[x]` 触发越界 panic（绕过 `AztecError` 与 CLI 的
+    `try/catch`）。现统一按 `to_array()` 的码点数校验与索引，任何畸形输入只抛
+    `InvalidSymbolFormat`；
+  - 明确字符集：暗模块 `#`/`1`/`X`/`x`、亮模块 `.`/`0`（忽略空行与 CRLF 的 `\r`），
+    不再 trim 非空行首尾空格，空格与任何未知字符显式报错，不再静默当成亮色。
+- **渲染参数溢出保护**：`to_ascii` 的 `border` 与 `to_svg` 的 `quiet_zone` 夹取到
+  `0..1024`，`to_svg` 的 `scale` 夹取到 `1..1000`，消除 `Int32` 尺寸溢出。
+- **CLI 行为收紧**：无子命令退出码改为 1（`help` 仍为 0）；`info --format json` 输出与
+  `encode --format json` 一致的 JSON，`info` 传 `svg` 等非法格式报错退出 1。新增 CI 冒烟
+  断言（含代理对 `--ascii` 输入必须受控输出 `ok=0` 且退出码 1）。
+- **证据与对拍增强**：`verify_zxing.py` 新增 **F 组**（反色矩阵我方识别 `inverted=true`
+  且 zxing-cpp 以 `is_pure=False` 外部读回 **28/28**，修正此前把 `is_pure=True` 限制写成
+  “zxing-cpp 不读反色图”的表述）与 **G 组**（151×151 满层容量边界 2200B `--ecc 0
+  --layers 32` 与 1914B `--ecc 23` 双方读回 **2/2**，覆盖 4.1 d 参考容量），均纳入 CI
+  和 `docs/zxing_report.json`。
+- **独立示例与文档对齐**：新增 `examples/quickstart`（js 与 wasm 均可 `moon run`，CI 执行
+  校验）；README 补上 `moon add ouoankang/moonbit-aztec` 安装步骤、修正原不可执行的
+  decode 占位命令并附实测逐字输出、`README.mbt.md` 同步安装与导入说明。
+- **口径与归属收紧**：FNC1 明确归入 4.1 基本特性（FLG(0) 转义）并与 16.2 传输协议（保留
+  0x1D，`⚠️ 部分`）分开标注；4.1 e 写明支持标准 5–95 全区间（新增逐值测试）以及 ZXing
+  兼容的 0..99 扩展区间与 `+11` 位目标公式细节；源码 `ported from` 注释改为“按 ZXing 算法
+  规则用 MoonBit 实现”，`NOTICE` 补充 ZXing 版权声明行与具体参考范围（消除与“非源文件
+  移植”的矛盾）。
+- 单元测试 26 → **29**（wasm 与 js 均 29/29）。
+
 ## 0.2.2 — 2026-12-21
 
 - **新增符号标识符**（ISO/IEC 24778:2024 16.4）：`DecodeResult::symbology_identifier()`

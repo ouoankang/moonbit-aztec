@@ -348,3 +348,59 @@ test "decode/error messages are informative" {
   }
   assert_true(msg2.length() > 0)
 }
+
+///|
+test "matrix/from_ascii rejects surrogates, spaces and unknown chars without panic" {
+  fn check_rejected(text : String, label : String) raise {
+    let mut msg = ""
+    try @aztec.Matrix::from_ascii(text) catch {
+      e => msg = @aztec.error_message(e)
+    } noraise {
+      _ => ()
+    }
+    assert_true(
+      msg.has_prefix("invalid symbol:"),
+      msg="expected InvalidSymbolFormat for \{label}, got \{msg}",
+    )
+  }
+
+  // Surrogate pairs: UTF-16 length is 2 per emoji while to_array() yields 1
+  // Char. Used to panic at matrix row[x] outside AztecError.
+  check_rejected("😀\n😀", "emoji two rows")
+  check_rejected("😀", "single emoji 1x1")
+  check_rejected("😀😀\n.😀.", "mixed surrogate and dot")
+  // Spaces inside rows are not stripped and not accepted as light modules.
+  check_rejected(
+    " #             \n" + "               \n".repeat(13) + "              #",
+    "leading space",
+  )
+  check_rejected(
+    "               \n".repeat(14) + "#             ",
+    "trailing space",
+  )
+  // Unknown characters must not silently become light modules.
+  check_rejected("#?\n??", "question mark")
+  check_rejected("中#\n#.", "CJK char")
+  check_rejected("", "empty input")
+  check_rejected("\n\n", "blank lines only")
+
+  // Supported forms still parse: CRLF, blank outer lines, x/X/1/0.
+  let m = try! @aztec.Matrix::from_ascii("\n\r\nX0\r\n1x\n\n")
+  assert_eq(m.size(), 2)
+  assert_true(m.get(0, 0))
+  assert_true(m.get(1, 1))
+  assert_true(m.get(1, 0) == false)
+}
+
+///|
+test "matrix/render clamps extreme border and scale without Int32 overflow" {
+  let tiny = try! @aztec.Matrix::from_ascii("1.\n.1\n")
+  assert_eq(tiny.to_ascii(2147483647), tiny.to_ascii(1024))
+  assert_eq(tiny.to_ascii(-2147483648), tiny.to_ascii(0))
+  let svg = tiny.to_svg(2147483647, 2147483647)
+  assert_true(
+    svg.has_prefix(
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2050 2050\" width=\"2050000\" height=\"2050000\"",
+    ),
+  )
+}

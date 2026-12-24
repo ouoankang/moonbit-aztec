@@ -1,7 +1,8 @@
 // High-level encoding: bytes -> a compact bit stream in the five text modes.
 //
-// This is a dynamic program over prefixes, ported from ZXing's
-// Aztec HighLevelEncoder (Apache-2.0). For each prefix it keeps the set of
+// This is a dynamic program over prefixes, implemented in MoonBit following
+// the algorithm rules of ZXing's Aztec HighLevelEncoder (Apache-2.0, see NOTICE).
+// For each prefix it keeps the set of
 // non-dominated states (mode, pending binary-shift run, tokens, bit count)
 // and prunes any state provably worse than another. The output is *not* byte
 // aligned and is not yet split into codewords; stuffing and Reed-Solomon

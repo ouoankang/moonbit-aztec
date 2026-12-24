@@ -40,6 +40,15 @@ jobs:
           moon test --target wasm
           moon test --target js
 
+      - name: Run quickstart example
+        run: |
+          out_js=$(moon run --target js examples/quickstart)
+          echo "$out_js"
+          echo "$out_js" | grep -qxF 'decode: text=HELLO-123 symbology=]z0'
+          echo "$out_js" | grep -qxF 'mirrored: text=HELLO-123 mirrored=true'
+          out_wasm=$(moon run --target wasm examples/quickstart)
+          echo "$out_wasm" | grep -qxF 'gs1: symbology=]z1 first_byte=29'
+
       - name: CLI smoke test
         run: |
           node --version
@@ -68,6 +77,24 @@ jobs:
             echo "expected non-zero exit status for invalid --eci" >&2
             exit 1
           fi
+          info_json=$(node "$JS" info text:"Hello World! 123 #?" --format json)
+          test "$info_json" = '{"compact":true,"layers":2,"words":20,"size":19,"ecc":33}'
+          if node "$JS" info text:HI --format svg >/dev/null 2>&1; then
+            echo "expected non-zero exit status for info --format svg" >&2
+            exit 1
+          fi
+          if node "$JS" >/dev/null 2>&1; then
+            echo "expected non-zero exit status when subcommand is missing" >&2
+            exit 1
+          fi
+          # Malformed matrix text (including non-BMP characters) must be a
+          # controlled ok=0 failure with exit 1, never an uncaught $PanicError.
+          if node "$JS" decode --ascii '😀;😀' > bad_ascii.out 2>&1; then
+            echo "expected non-zero exit status for surrogate matrix text" >&2
+            exit 1
+          fi
+          cat bad_ascii.out
+          grep -qxF 'ok=0 error=invalid matrix text' bad_ascii.out
 
       - name: Second-implementation Reed-Solomon reference
         run: python3 scripts/rs_reference.py --check

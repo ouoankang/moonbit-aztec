@@ -4,7 +4,7 @@
 
 ## 环境
 
-- MoonBit 工具链：`moon 0.1.20261023` / `moonc 0.10.17`（本地实测；`moon version --all`）。
+- MoonBit 工具链：0.2.3 本地实测 `moon 0.1.20261207` / `moonc v1.0.0-rc2+ca74ebe6d`（`moon version --all`；早期版本曾在 `0.1.20261023` / `0.10.17` 验证）。注意新工具链已移除 `try?` 语法。CI 安装最新工具链并打印版本。
 - 本仓库启用 `rr_moon_mod` / `rr_moon_pkg`（`moon.mod` 与 `moon.pkg` 为 DSL 而非 JSON）。
 - 对拍脚本另需 Node（运行 js 目标 CLI）与 Python 3 + `zxing-cpp` + `numpy`。
 
@@ -16,8 +16,9 @@ moon info                             # 刷新 pkg.generated.mbti
 moon check --deny-warn                # 默认目标零警告
 moon check --target js --deny-warn    # CLI 目标零警告
 moon check --target all               # wasm / wasm-gc / js / native 类型检查
-moon test --target wasm               # 单元测试（26 条）
-moon test --target js                 # 同一组 26 条（CI 两个目标都跑）
+moon test --target wasm               # 单元测试（29 条）
+moon test --target js                 # 同一组 29 条（CI 两个目标都跑）
+moon run --target js examples/quickstart   # 独立示例（CI 同时跑 js 与 wasm）
 python scripts/rs_reference.py --check  # RS 校验向量与测试钉住值一致
 moon test --target wasm --update      # 仅在有意变更快照时使用（本仓库当前无快照测试）
 ```
@@ -25,6 +26,7 @@ moon test --target wasm --update      # 仅在有意变更快照时使用（本�
 ## 模块布局
 
 - `src/aztec/`：库本体，无 FFI、无外部依赖，仅 import `moonbitlang/core/encoding/utf8`。
+- `examples/quickstart/`：无参数的可运行最小示例（演示编码、ASCII 解析、镜像解码与 GS1），`moon.pkg` 声明 `supported_targets = "js+wasm"`，避免无 C 编译器机器在 `moon build --target all` 时链接 native 可执行文件。
 - `cmd/main/`：js-only CLI（读 `process.argv`），`moon.pkg` 声明 `supported_targets = "js"`，
   所以 `moon check --target all` 不会试图为 native 编译它。
 - `scripts/`：不参与构建的验证脚本；`verify_zxing.py` 会执行 `moon build --target js`

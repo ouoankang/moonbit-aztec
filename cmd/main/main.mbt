@@ -202,7 +202,16 @@ fn run_encode(
   opts : CliOptions,
   info_only : Bool,
 ) -> Unit {
-  if opts.format != "text" && opts.format != "svg" && opts.format != "json" {
+  if info_only {
+    if opts.format != "text" && opts.format != "json" {
+      fail(
+        "error: unknown --format \{opts.format} for info (expected text or json)",
+      )
+      return
+    }
+  } else if opts.format != "text" &&
+    opts.format != "svg" &&
+    opts.format != "json" {
     fail("error: unknown --format \{opts.format} (expected text, svg or json)")
     return
   }
@@ -243,9 +252,15 @@ fn run_encode(
     c => c
   }
   if info_only {
-    println(
-      "compact=\{code.compact()} layers=\{code.layers()} words=\{code.code_words()} size=\{code.size()} ecc=\{opts.ecc}",
-    )
+    if opts.format == "json" {
+      println(
+        "{\"compact\":\{code.compact()},\"layers\":\{code.layers()},\"words\":\{code.code_words()},\"size\":\{code.size()},\"ecc\":\{opts.ecc}}",
+      )
+    } else {
+      println(
+        "compact=\{code.compact()} layers=\{code.layers()} words=\{code.code_words()} size=\{code.size()} ecc=\{opts.ecc}",
+      )
+    }
     return
   }
   if opts.format == "json" {
@@ -296,6 +311,9 @@ fn main {
   let base = command_index(argv)
   if base < 0 {
     usage()
+    fail(
+      "error: missing or unknown subcommand (expected encode, decode, info or help)",
+    )
     return
   }
   let cmd = argv[base]

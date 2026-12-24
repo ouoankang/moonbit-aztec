@@ -1,0 +1,10 @@
+import {
+  "ouoankang/moonbit-aztec/src/aztec",
+}
+
+pkgtype(kind: "executable")
+
+// Example uses standard IO without OS argv; restrict to js and wasm so
+// `moon build --target all` does not require a native C linker toolchain.
+
+supported_targets = "js+wasm"

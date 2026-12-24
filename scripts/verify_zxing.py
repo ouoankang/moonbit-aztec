@@ -20,6 +20,16 @@ percentages) and checks:
   E. symbology id      : our DecodeResult.symbology_identifier() (clause 16.4)
                          is compared with zxing-cpp's symbology_identifier for
                          every encoded corpus symbol.
+  F. reflectance rev.  : ISO/IEC 24778:2024 clause 4.2 a) makes reflectance
+                         reversal an inherent behaviour. Invert every module
+                         of our 28 symbols, verify our decoder reports
+                         inverted=true, and check that zxing-cpp's general
+                         reader (is_pure=False) reads back the exact bytes.
+                         (is_pure=True skips polarity autodiscrimination.)
+  Capacity boundaries : two 151x151 full-32 boundary payloads (2200 bytes at
+                         ecc 0 / forced layer 32, and 1914 random bytes at the
+                         recommended 23% minimum ECC) must be read back
+                         byte-for-byte by BOTH our decoder and zxing-cpp.
 
 Dependencies (not needed at build time or by the library):
     pip install zxing-cpp numpy
@@ -249,6 +259,8 @@ def main():
     text_ok = text_eligible = 0
     mirror_ok = mirror_total = 0
     sym_ok = sym_total = 0
+    inv_ok = inv_total = 0
+    cap_ok = cap_total = 0
 
     for case in cases:
         name = case["name"]
@@ -317,6 +329,35 @@ def main():
             except Exception as e:
                 failures.append("%s: symbology check crashed: %s" % (name, e))
 
+        # ---- F: reflectance reversal (clause 4.2 a, inherent) -------------
+        inv_total += 1
+        if rows is None:
+            failures.append("%s: inverted check skipped (encode failed)" % name)
+        else:
+            try:
+                irows = [r.replace("#", "X").replace(".", "#").replace("X", ".") for r in rows]
+                fields = our_decode(irows)
+                want_ours = case.get("our_bytes", case["expect_bytes"])
+                ours_ok = (
+                    fields.get("ok") == "1"
+                    and fields.get("inverted") == "true"
+                    and fields.get("mirrored") == "false"
+                    and fields.get("bytes_hex") == want_ours.hex()
+                )
+                if not ours_ok:
+                    failures.append("%s: our decoder misread inverted matrix: %s" % (name, fields))
+                # White quiet zone around the inverted symbol; zxing-cpp's
+                # general reader (is_pure=False) autodiscriminates polarity,
+                # unlike pure-symbol mode (is_pure=True).
+                res_inv = zxingcpp.read_barcodes(rows_to_numpy(irows, border=4), is_pure=False)
+                zx_inv_ok = bool(res_inv) and res_inv[0].bytes == case["expect_bytes"]
+                if not zx_inv_ok:
+                    failures.append("%s: zxing-cpp could not read inverted rendering" % name)
+                if ours_ok and zx_inv_ok:
+                    inv_ok += 1
+            except Exception as e:
+                failures.append("%s: inverted check crashed: %s" % (name, e))
+
         # ---- C: module-for-module identity --------------------------------
         if (
             rows is not None
@@ -357,6 +398,35 @@ def main():
         except Exception as e:
             failures.append("%s: mirror check crashed: %s" % (spec[:24], e))
 
+    # ---- G: full-32 / ISO 4.1 d) capacity boundaries -----------------------
+    cap_rng = random.Random(20261224)
+    big2200 = bytes(range(256)) * 8 + bytes(range(152))
+    cap1914 = bytes(cap_rng.randrange(256) for _ in range(1914))
+    for label, data, extra in (
+        ("2200B-ecc0-full32", big2200, ["--ecc", "0", "--layers", "32"]),
+        ("1914B-ecc23-auto", cap1914, ["--ecc", "23"]),
+    ):
+        cap_total += 1
+        try:
+            rows = our_encode_rows("hex:" + data.hex(), extra)
+            fields = our_decode(rows)
+            ours_ok = (
+                fields.get("ok") == "1"
+                and fields.get("layers") == "32"
+                and len(rows) == 151
+                and fields.get("bytes_hex") == data.hex()
+            )
+            if not ours_ok:
+                failures.append("%s: our full-32 encode/decode failed: size=%d fields=%s" % (label, len(rows), fields))
+            zres = zxingcpp.read_barcodes(rows_to_numpy(rows, border=4), is_pure=False)
+            zx_ok = bool(zres) and zres[0].bytes == data
+            if not zx_ok:
+                failures.append("%s: zxing-cpp did not read back full-32 payload" % label)
+            if ours_ok and zx_ok:
+                cap_ok += 1
+        except Exception as e:
+            failures.append("%s: capacity check crashed: %s" % (label, e))
+
     print("moonbit-aztec x zxing-cpp differential check")
     print("  A. ours -> zxing-cpp : %d/%d payloads read back identically" % (a_ok, len(cases)))
     print("  B. zxing-cpp -> ours : %d/%d matrices decoded identically" % (b_ok, len(cases)))
@@ -365,6 +435,8 @@ def main():
     print("     same symbol size                                   : %d/%d" % (same_size, ident_eligible))
     print("  D. mirrored matrices recognised by both readers       : %d/%d" % (mirror_ok, mirror_total))
     print("  E. symbology identifier matches zxing-cpp             : %d/%d" % (sym_ok, sym_total))
+    print("  F. inverted matrices recognised by both readers       : %d/%d (zxing is_pure=False)" % (inv_ok, inv_total))
+    print("  G. full-32 capacity boundaries read by both readers   : %d/%d (151x151)" % (cap_ok, cap_total))
     if failures:
         print("\nFAILURES (%d):" % len(failures))
         for f in failures:
@@ -379,6 +451,8 @@ def main():
         "same_symbol_size": {"ok": same_size, "total": ident_eligible},
         "mirror_recognition": {"ok": mirror_ok, "total": mirror_total},
         "symbology_identifier": {"ok": sym_ok, "total": sym_total},
+        "inverted_recognition": {"ok": inv_ok, "total": inv_total},
+        "capacity_boundary": {"ok": cap_ok, "total": cap_total},
         "failures": failures,
     }
     if args.report:

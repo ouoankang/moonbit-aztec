@@ -6,15 +6,22 @@
 ///|
 /// Renders the matrix as an SVG document: white background, black unit
 /// squares merged into one path, `scale` user units per module and a quiet
-/// zone of `quiet_zone` modules on every side (negative quiet zone is treated
-/// as 0, scale below 1 as 1).
+/// zone of `quiet_zone` modules on every side. `quiet_zone` is clamped to
+/// `0..1024` and `scale` to `1..1000` so extreme values cannot overflow `Int32`
+/// pixel dimensions.
 pub fn Matrix::to_svg(
   self : Matrix,
   scale : Int32,
   quiet_zone : Int32,
 ) -> String {
-  let quiet_zone = if quiet_zone < 0 { 0 } else { quiet_zone }
-  let scale = if scale < 1 { 1 } else { scale }
+  let quiet_zone = if quiet_zone < 0 {
+    0
+  } else if quiet_zone > 1024 {
+    1024
+  } else {
+    quiet_zone
+  }
+  let scale = if scale < 1 { 1 } else if scale > 1000 { 1000 } else { scale }
   let total = self.size + 2 * quiet_zone
   let px = total * scale
   let buf = StringBuilder()

@@ -15,7 +15,10 @@
 
 ///|
 /// Error correction minimum as a percentage of the high-level bit stream.
-/// ISO/IEC 24778:2024 recommends at least 23% + 3 words; ZXing's default is 33.
+/// ISO/IEC 24778:2024 4.1 e) lets users select 5–95% (with at least 3 check
+/// codewords) and recommends 23% of symbol capacity plus 3 codewords. Like
+/// ZXing, this knob computes target ECC bits as `high_level_bits * pct / 100 + 11`
+/// (and ZXing's default percentage is 33).
 pub let default_ecc_percent : Int32 = 33
 
 ///|
@@ -58,8 +61,10 @@ pub fn EncodeOptions::new() -> EncodeOptions {
 
 ///|
 /// Sets the minimum percentage of error-correction bits relative to the
-/// high-level bit stream. Values below 0 or above 99 are rejected by the
-/// encoder.
+/// high-level bit stream. All standard values 5..95 are accepted (with at
+/// least 3 check codewords enforced by the symbol builder); values 0..99 are
+/// accepted for ZXing compatibility (0..4 and 96..99 are extensions beyond
+/// ISO/IEC 24778:2024 4.1 e). Anything outside 0..99 is rejected.
 pub fn EncodeOptions::min_ecc_percent(
   self : EncodeOptions,
   percent : Int32,

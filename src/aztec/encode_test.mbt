@@ -460,3 +460,41 @@ test "encode/enforces ISO minimum of 3 error-correction codewords" {
     }
   }
 }
+
+///|
+test "encode/standard 5..95 percent selection and recommended-level capacity" {
+  // Every integer percentage in ISO/IEC 24778:2024 4.1 e) range 5..95 is
+  // selectable and still yields at least 3 check codewords and round-trips.
+  for pct in 5..<=95 {
+    for text in ["HELLO-123", "abc 123: ".repeat(11)] {
+      let code = try! @aztec.encode_with(
+        @utf8.encode(text),
+        @aztec.EncodeOptions::new().min_ecc_percent(pct),
+      )
+      assert_true(
+        total_words_of(code) - code.code_words() >= 3,
+        msg="pct=\{pct}",
+      )
+      assert_eq(
+        (try! @aztec.decode(code.matrix())).text(),
+        text,
+        msg="pct=\{pct}",
+      )
+    }
+  }
+  // 4.1 d) largest-symbol reference point: 1914 bytes at 23% minimum ECC.
+  let raw : Array[Byte] = []
+  let mut s = 123
+  for i = 0; i < 1914; i = i + 1 {
+    s = (s * 73 + 41) % 9973
+    raw.push((s % 256).to_byte())
+  }
+  let payload = Bytes::from_array(raw)
+  let code = try! @aztec.encode_with(
+    payload,
+    @aztec.EncodeOptions::new().min_ecc_percent(23),
+  )
+  assert_eq(code.layers(), 32)
+  assert_eq(code.size(), 151)
+  assert_eq((try! @aztec.decode(code.matrix())).bytes(), payload)
+}
