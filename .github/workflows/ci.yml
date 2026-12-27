@@ -25,20 +25,22 @@ jobs:
       - name: Formatting
         run: moon fmt --check
 
-      - name: Type check every target
-        # No --deny-warn here: the runner installs the current toolchain, which
-        # adds deprecation warnings over time. The warning count is still
-        # printed; the local gate stays `moon check --deny-warn` on a pinned
-        # toolchain.
-        run: moon check --target all
+      - name: Type check every target without warnings
+        run: moon check --target all --deny-warn
 
       - name: "Build every target"
         run: moon build --target all
 
       - name: Unit tests
+        # Debug tests on all four backends (native toolchain on ubuntu-latest
+        # links C via the runner's cc) plus release-mode tests on wasm and js.
         run: |
           moon test --target wasm
           moon test --target js
+          moon test --target wasm-gc
+          moon test --target native
+          moon test --target wasm --release
+          moon test --target js --release
 
       - name: Run quickstart example
         run: |
@@ -103,3 +105,28 @@ jobs:
         run: |
           python3 -m pip install "zxing-cpp==3.2.2" numpy
           python3 scripts/verify_zxing.py --report docs/zxing_report.json
+
+  portable:
+    name: cross-os check + js test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up MoonBit
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+        with:
+          version: latest
+
+      - name: Toolchain versions
+        run: moon version --all
+
+      - name: Type check all targets without warnings
+        run: moon check --target all --deny-warn
+
+      - name: Unit tests (js)
+        run: moon test --target js

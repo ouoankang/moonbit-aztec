@@ -1,6 +1,6 @@
 # moonbit-aztec
 
-MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024，第二版）二维条码编解码库**：纯 MoonBit、零第三方运行时依赖；四个后端（wasm / wasm-gc / js / native）同一套代码均通过类型检查与构建，单元测试在 wasm 与 js 上运行（29/29）。
+MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024，第二版）二维条码编解码库**：纯 MoonBit、零第三方运行时依赖；工具链要求 `moonc >= 1.0.0-rc3`。四个后端（wasm / wasm-gc / js / native）同一套代码均通过类型检查（`--deny-warn`）与构建，29 项单元测试在 CI 的 wasm / wasm-gc / js / native 四个目标 debug 模式及 wasm / js release 模式下全部通过（29/29），并在 Linux / macOS / Windows 三平台跑检查与测试。
 
 安装（`moon add` 会把模块写入 `moon.mod` 的 `import`）：
 

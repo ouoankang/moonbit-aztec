@@ -47,6 +47,8 @@ fn total_bits_in_layer(layers : Int32, compact : Bool) -> Int32 {
 /// Encoder knobs. `layers` uses the ZXing convention: 0 picks the smallest
 /// symbol that fits, negative values request a compact symbol of `-layers`
 /// layers, positive values request a full symbol of `layers` layers.
+// Opaque options value configured through the fluent methods below.
+#warnings("-pub_struct_all_private")
 pub struct EncodeOptions {
   priv min_ecc_percent : Int32
   priv layers : Int32
@@ -99,6 +101,8 @@ pub fn EncodeOptions::gs1(self : EncodeOptions) -> EncodeOptions {
 
 ///|
 /// A finished Aztec symbol.
+// Opaque encoded symbol; callers read it through the accessors below.
+#warnings("-pub_struct_all_private")
 pub struct AztecCode {
   priv compact_mode : Bool
   priv layer_count : Int32

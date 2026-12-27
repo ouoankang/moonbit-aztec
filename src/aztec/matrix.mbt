@@ -6,6 +6,8 @@
 
 ///|
 /// A square grid of dark/light modules. `bits` is row-major and true means dark.
+// All fields stay private so matrix invariants are preserved; expose only methods.
+#warnings("-pub_struct_all_private")
 pub struct Matrix {
   priv size : Int32
   priv bits : Array[Bool]

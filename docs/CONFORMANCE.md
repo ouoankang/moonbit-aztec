@@ -1,9 +1,13 @@
 # 一致性证据与口径
 
-本文记录 moonbit-aztec 0.2.3 实际验证了什么、没验证什么，以及如何复现。数字与
-`docs/zxing_report.json` 均为 2026-12-24 在本仓库上的运行结果（0.2.3 新增 F 组反色外部
+本文记录 moonbit-aztec 0.2.4 实际验证了什么、没验证什么，以及如何复现。对拍数字与
+`docs/zxing_report.json` 为 2026-12-24 在本仓库上的运行结果（0.2.3 新增 F 组反色外部
 读回与 G 组满层容量边界对拍、3 项单元测试；并修复 `from_ascii` 对代理对字符的越界
-panic）。
+panic），2026-12-27 在 `moonc v1.0.0-rc3+59b6157b9` 上原样复跑通过、结果逐字节未变。
+0.2.4 升级验收要求工具链至 `moonc >= 1.0.0-rc3`（本地与 CI 均为
+`moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`），消除该版本新增的
+`pub_struct_all_private` 告警后全目标 `check --deny-warn` 零告警通过；库逻辑与公开 API
+未变，单元测试仍为 29 项，CI 执行后端与平台覆盖扩大（见第 6 节）。
 
 ## 0. 目标标准与行为覆盖（ISO/IEC 24778:2024）
 
@@ -173,18 +177,27 @@ zxing-cpp 31 个。二者都产生合法且可被对方解码的符号，但逐�
 
 ```bash
 moon fmt --check
-moon check --deny-warn
-moon check --target all
+moon check --target all --deny-warn
 moon build --target all
 moon test --target wasm
 moon test --target js
+moon test --target wasm-gc
+moon test --target native
+moon test --target wasm --release
+moon test --target js --release
 moon run --target js examples/quickstart
 python3 scripts/rs_reference.py --check
 python3 -m pip install zxing-cpp==3.2.2 numpy
 python3 scripts/verify_zxing.py --report docs/zxing_report.json
 ```
 
-CI（`.github/workflows/ci.yml`）在 Ubuntu + Node 上执行上述构建/测试/示例/对拍命令
-（`verify_zxing.py` 通过 `moon build --target js` 产物调用 CLI），并额外运行 CLI 冒烟
-断言（格式、JSON、SVG、非法 ECI、非法 `info --format`、无子命令、代理对 `--ascii` 均
-检查非零退出码与受控错误文本）。
+CI（`.github/workflows/ci.yml`）包含两个任务：
+- 主任务 `test`（`ubuntu-latest`，`moonc >= 1.0.0-rc3` 最新工具链）：执行上述格式、全目标
+  `check --deny-warn`、四目标构建、6 组单测（wasm / js / wasm-gc / native 的 debug 与
+  wasm / js 的 release，每组 29 项）、quickstart 示例（js / wasm）、zxing-cpp 对拍（经
+  `moon build --target js` 产物调用 CLI），以及 CLI 冒烟断言（格式、JSON、SVG、非法 ECI、
+  非法 `info --format`、无子命令、代理对 `--ascii` 均检查非零退出码与受控错误文本）。
+- 跨平台任务 `portable`：`ubuntu-latest` / `macos-latest` / `windows-latest` 三平台分别
+  跑 `moon version --all`、`moon check --target all --deny-warn` 与 `moon test --target js`。
+  注：Windows 本机若无 C 编译器，`moon build --target all` 中的 native 链接步骤需有 cc；
+  本库四目标的类型检查、wasm/wasm-gc/js 测试与示例运行均不依赖 C 编译器。

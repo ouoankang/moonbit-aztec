@@ -4,7 +4,7 @@
 
 ## 环境
 
-- MoonBit 工具链：0.2.3 本地实测 `moon 0.1.20261207` / `moonc v1.0.0-rc2+ca74ebe6d`（`moon version --all`；早期版本曾在 `0.1.20261023` / `0.10.17` 验证）。注意新工具链已移除 `try?` 语法。CI 安装最新工具链并打印版本。
+- MoonBit 工具链：要求 `moonc >= 1.0.0-rc3`。0.2.4 本地与 GitHub Actions 实测 `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`（`moon version --all`；早期版本曾在 `0.1.20261023` / `0.10.17` 与 `0.1.20261207` / `rc2` 验证）。注意新工具链已移除 `try?` 语法；`pub struct` 的全部字段用 `priv` 时会触发 `[0102] pub_struct_all_private` 提示（编译器给出的“去掉 pub”建议会把类型变成包私有，不能照做），本库 4 个句柄类型用 `#warnings("-pub_struct_all_private")` 显式保留全私有字段并在源码注释说明理由。CI 安装最新工具链并打印版本。
 - 本仓库启用 `rr_moon_mod` / `rr_moon_pkg`（`moon.mod` 与 `moon.pkg` 为 DSL 而非 JSON）。
 - 对拍脚本另需 Node（运行 js 目标 CLI）与 Python 3 + `zxing-cpp` + `numpy`。
 
@@ -15,9 +15,9 @@ moon fmt                              # 格式化，提交前必跑
 moon info                             # 刷新 pkg.generated.mbti
 moon check --deny-warn                # 默认目标零警告
 moon check --target js --deny-warn    # CLI 目标零警告
-moon check --target all               # wasm / wasm-gc / js / native 类型检查
-moon test --target wasm               # 单元测试（29 条）
-moon test --target js                 # 同一组 29 条（CI 两个目标都跑）
+moon check --target all --deny-warn   # wasm / wasm-gc / js / native 类型检查零警告（CI 必跑）
+moon test --target wasm               # 单元测试（29 条；CI 另跑 js / wasm-gc / native）
+moon test --target js                 # 同一组 29 条（CI 另跑各目标 --release 与三平台矩阵）
 moon run --target js examples/quickstart   # 独立示例（CI 同时跑 js 与 wasm）
 python scripts/rs_reference.py --check  # RS 校验向量与测试钉住值一致
 moon test --target wasm --update      # 仅在有意变更快照时使用（本仓库当前无快照测试）

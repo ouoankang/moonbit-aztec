@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.4 — 2026-12-27
+
+面向 12 月月度验收（验收要求 `moonc >= 1.0.0-rc3`，快照时间 2026-12-31 23:59）的工程与
+CI 加固版本；编码/解码算法与公开 API 行为不变，`pkg.generated.mbti` 公开签名无变化。
+
+- **适配 `moonc v1.0.0-rc3`**：本地与 CI 工具链升级到 `moon 0.1.20261218` /
+  `moonc v1.0.0-rc3+59b6157b9`。对该版本新增的 `[0102] pub_struct_all_private` 告警，
+  在 4 个全私有字段的公开句柄类型（`Matrix` / `EncodeOptions` / `AztecCode` /
+  `DecodeResult`）上显式标注 `#warnings("-pub_struct_all_private")` 并附注释说明
+  （保留封装、不采用会改变可见性的编译器建议写法），使 `moon check --target all
+  --deny-warn` 恢复零告警通过；同步 `moon info` 生成头格式。
+- **CI 加严并扩后端**：Ubuntu 主任务开启 `moon check --target all --deny-warn`；单测在
+  原有 wasm / js debug 之外增加 `wasm-gc` 与 `native` 目标 debug 测试，以及 wasm / js 的
+  `--release` 模式测试（29 项测试在每个目标均 29/29）。新增 `portable` 三平台矩阵任务
+  （`ubuntu-latest` / `macos-latest` / `windows-latest`），使用钉住 SHA 的
+  `moonbit-community/setup-moonbit` 跑 `check --target all --deny-warn` 与 js 单测。
+- **文档**：README / README.mbt.md / DEVELOPMENT / CONFORMANCE 写明 `moonc >= 1.0.0-rc3`
+  要求与实际验证版本，更新测试后端与平台矩阵说明，保持与 CI 实际步骤一致。
+
 ## 0.2.3 — 2026-12-24
 
 - **修复 `Matrix::from_ascii` 边界与输入契约**：

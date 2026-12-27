@@ -18,6 +18,8 @@
 
 ///|
 /// A decoded Aztec symbol.
+// Opaque decode result; fields stay private and are read via accessors.
+#warnings("-pub_struct_all_private")
 pub struct DecodeResult {
   priv compact_mode : Bool
   priv layer_count : Int32

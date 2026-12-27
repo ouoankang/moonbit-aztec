@@ -1,12 +1,12 @@
 # moonbit-aztec
 
-MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024）二维条码编解码库**：纯 MoonBit、零第三方运行时依赖；四个后端（wasm / wasm-gc / js / native）同一套代码均通过类型检查和构建，单元测试在 wasm 与 js 上运行。
+MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024）二维条码编解码库**：纯 MoonBit、零第三方运行时依赖；工具链要求 `moonc >= 1.0.0-rc3`。四个后端（wasm / wasm-gc / js / native）同一套代码均通过类型检查（`--deny-warn`）和构建，29 项单元测试在 CI 的四个后端 debug 模式与 wasm / js 的 `--release` 模式下均全通过，并在 Linux / macOS / Windows 三平台 CI 跑检查与测试。
 
 - **编码**：五种文本模式（UPPER / LOWER / DIGIT / MIXED / PUNCT）加 BINARY 的动态规划高层编码、位填充、compact 1–4 层与 full 1–32 层自动选层、GF(16) / GF(64) / GF(256) / GF(1024) / GF(4096) 上的 Reed-Solomon 纠错、模式消息、螺旋数据层、bullseye 与参考网格。
 - **解码**：矩阵级（sans-IO）解码——从模块矩阵读模式消息、自动尝试 4 个 90° 旋转 × 水平镜像 × 正常/反色极性（ISO/IEC 24778:2024 固有行为）、抽取层比特、RS 纠错、去填充、高层解码（含 ECI 与 FNC1），返回字节、文本、纠错数量、镜像/反色标志与符号元数据。
 - **标准版本与可选特性**：目标标准为 **ISO/IEC 24778:2024（第二版）**；4.2 的两项固有行为——反射率反转（a）与镜像图像（b）——以及 4.1 g) 方向无关、compact/full 自动区分均已实现。4.2 可选特性中 ECI 部分实现；FNC1 属于 4.1 a) 基本特性，其 FLG(0) 转义编解码已实现、第 16.2 传输协议部分实现（解码输出保留 0x1D）。Structured Append、Reader Initialization Symbols、Aztec Runes（4.2 d/e/f）不在本期交付。逐项覆盖见下文「目标标准与交付范围」。
 
-> 状态：0.2.3（2026 十二月黑客松「新生态项目建设」申报项目；已发布至 [mooncakes.io](https://mooncakes.io/docs/ouoankang/moonbit-aztec)）。
+> 状态：0.2.4（2026 十二月黑客松「新生态项目建设」申报项目；已发布至 [mooncakes.io](https://mooncakes.io/docs/ouoankang/moonbit-aztec)）。
 > 29 项单元测试全部通过。与 zxing-cpp 3.2.2 的 28 条语料双向对拍：**我方编码 → zxing-cpp 读回 28/28，zxing-cpp 编码 → 我方解码 28/28**；其中 7 条矩阵与 zxing-cpp 逐模块一致，15 条符号尺寸一致，其余为等价但不同（多为更短）的模式选择；镜像矩阵识别双方 2/2、反色矩阵识别双方 28/28（zxing-cpp 通用读取模式 `is_pure=False`）、符号标识符（16.4）与 zxing-cpp 28/28 一致；两组 151×151 满层容量边界双方读回 2/2。口径与复现命令见 [docs/CONFORMANCE.md](docs/CONFORMANCE.md)。
 
 ## 目标标准与交付范围
@@ -33,14 +33,16 @@ MoonBit 从零实现的 **Aztec Code（ISO/IEC 24778:2024）二维条码编解�
 
 ### 作为库使用（通过 mooncakes 安装）
 
+工具链要求：**`moonc >= 1.0.0-rc3`**（本仓库在 `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9` 与 CI 最新工具链上实测通过）。
+
 在命令行执行（在当前目录初始化一个模块后运行，如 `moon new demo && cd demo`）：
 
 ```bash
 moon add ouoankang/moonbit-aztec
-# 或锁定版本：moon add ouoankang/moonbit-aztec@0.2.3
+# 或锁定版本：moon add ouoankang/moonbit-aztec@0.2.4
 ```
 
-`moon add` 会把 `"ouoankang/moonbit-aztec@0.2.3"`（带解析到的版本号）写入模块根目录 `moon.mod` 的 `import { ... }`。随后在**使用它的那个包目录**的 `moon.pkg` 中导入库包（默认别名即路径末段 `aztec`）。注意 `moon new` 模板 `cmd/main/moon.pkg` 里预置的 `import {` 是注释掉的，需要写成未注释的块并保留原有的 `pkgtype`：
+`moon add` 会把 `"ouoankang/moonbit-aztec@0.2.4"`（带解析到的版本号）写入模块根目录 `moon.mod` 的 `import { ... }`。随后在**使用它的那个包目录**的 `moon.pkg` 中导入库包（默认别名即路径末段 `aztec`）。注意 `moon new` 模板 `cmd/main/moon.pkg` 里预置的 `import {` 是注释掉的，需要写成未注释的块并保留原有的 `pkgtype`：
 
 ```moonbit
 // cmd/main/moon.pkg（保留原有的 pkgtype(kind: "executable")）：
@@ -178,15 +180,16 @@ CLI 支持 `encode` / `decode` / `info` / `help`，载荷 `text:<字符串>`、`
 
 ```text
 $ moon fmt --check               # 格式检查
-$ moon check --deny-warn         # 0 errors / 0 warnings（当前验证工具链见 docs/DEVELOPMENT.md）
-$ moon check --target all        # wasm, wasm-gc, js, native 四目标类型检查通过
+$ moon check --target all --deny-warn   # 四目标 0 errors / 0 warnings（moonc v1.0.0-rc3 实测）
 $ moon build --target all        # 四目标构建通过
 $ moon test --target wasm        # Total tests: 29, passed: 29, failed: 0
-$ moon test --target js          # 同样 29/29（CI 两个目标都跑）
+$ moon test --target js          # 同样 29/29（CI 还跑 wasm-gc、native 的 debug 与 wasm/js 的 --release）
 $ moon run --target js examples/quickstart   # 独立可运行示例（CI 同时跑 wasm）
 $ python scripts/rs_reference.py --check   # 第二实现（Python）的 RS 校验向量与测试钉住值一致
 $ python scripts/verify_zxing.py  # 与 zxing-cpp 的双向对拍（需 zxing-cpp 3.2.2、numpy）
 ```
+
+CI（`.github/workflows/ci.yml`）跑两个任务：Ubuntu 主任务（`fmt --check`、`check --target all --deny-warn`、`build --target all`、wasm / js / wasm-gc / native 的 debug 单测与 wasm / js 的 `--release` 单测、quickstart 示例、CLI 冒烟、RS 核对与 zxing-cpp 对拍），以及 `ubuntu-latest` / `macos-latest` / `windows-latest` 三平台 `portable` 任务（各跑 `check --target all --deny-warn` 与 js 单测）。
 
 `moon test` 覆盖（29 项）：
 
@@ -213,7 +216,7 @@ A/B/D 中 zxing-cpp 用 `read_barcodes(img, is_pure=True)`（纯符号模式）�
 ## 项目结构
 
 ```text
-moon.mod                       模块元数据（name = ouoankang/moonbit-aztec，version = 0.2.3）
+moon.mod                       模块元数据（name = ouoankang/moonbit-aztec，version = 0.2.4）
 src/aztec/                     库包（目录内有 moon.pkg，library）
   gf.mbt                       五套 GF(2^w) 的域表与参数
   rs.mbt                       RS 系统编码；BM + Chien + Forney 解码
